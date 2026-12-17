@@ -22,6 +22,7 @@ import {
   logout,
   logoutAll,
   getMe,
+  updateProfile,
   updateProfileImage,
   removeProfileImage,
 } from "../controllers/authController.js";
@@ -165,8 +166,14 @@ router.get(
   getMe,
 );
 
-// Upload / Replace Profile Image
+// Update Current User/Admin Profile
+router.patch(
+  "/profile",
+  protect,
+  updateProfile,
+);
 
+// Upload / Replace Profile Image
 router.put(
   "/profile-image",
   protect,

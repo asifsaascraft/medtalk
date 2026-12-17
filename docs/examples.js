@@ -117,3 +117,16 @@ export const updateUserProfileExample = {
   specialityId: "672a12345678901234567890",
   profileImage: null,
 };
+
+//==================================================
+// Update Profile Example
+//==================================================
+export const updateProfileExample = {
+  fullName: "Rahul Sharma",
+  email: "rahul.sharma@example.com",
+  mobile: "9876543210",
+  affiliation: "Apollo Hospital",
+  specialityId: "672a12345678901234567890",
+  language: "en",
+  timezone: "Asia/Kolkata",
+};

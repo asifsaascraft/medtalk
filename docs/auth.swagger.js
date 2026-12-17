@@ -9,6 +9,7 @@ import {
   verifyMobileOtpExample,
   sendEmailOtpExample,
   verifyEmailOtpExample,
+  updateProfileExample,
 } from "./examples.js";
 
 //==================================================
@@ -591,6 +592,52 @@ const authPaths = {
       },
     },
   },
+
+  //==================================================
+  // Update Current User Profile
+  //==================================================
+
+  "/auth/profile": {
+    patch: {
+      tags: ["Authentication"],
+      summary: "Update Profile",
+
+      description:
+        "Update the currently authenticated user's profile. Both user and admin roles can use this endpoint. Email and mobile are updated directly without OTP verification. Profile image is managed separately.",
+
+      security: [
+        {
+          bearerAuth: [],
+        },
+      ],
+
+      requestBody: jsonRequest("UpdateProfileRequest", updateProfileExample),
+
+      responses: {
+        200: response("Profile updated successfully.", "AuthSuccessResponse"),
+
+        400: response(
+          "Invalid request body or profile fields.",
+          "AuthErrorResponse",
+        ),
+
+        401: response(
+          "Authentication required or token invalid.",
+          "AuthErrorResponse",
+        ),
+
+        404: response("User or speciality not found.", "AuthErrorResponse"),
+
+        409: response(
+          "Email or mobile number is already registered.",
+          "AuthErrorResponse",
+        ),
+
+        500: response("Internal server error.", "AuthErrorResponse"),
+      },
+    },
+  },
+
   "/auth/profile-image": {
     put: {
       tags: ["Authentication"],

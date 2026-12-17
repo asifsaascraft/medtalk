@@ -479,6 +479,55 @@ export const schemas = {
   },
 
   //==================================================
+  // Update Profile Request
+  //==================================================
+
+  UpdateProfileRequest: {
+    type: "object",
+    description:
+      "Update the authenticated user's own profile. Email and mobile are updated directly without OTP verification. Profile image is managed through a separate API.",
+    properties: {
+      fullName: {
+        type: "string",
+        minLength: 2,
+        maxLength: 100,
+        example: "Rahul Sharma",
+      },
+      email: {
+        type: "string",
+        format: "email",
+        example: "rahul.sharma@example.com",
+      },
+      mobile: {
+        type: "string",
+        nullable: true,
+        example: "9876543210",
+      },
+      affiliation: {
+        type: "string",
+        minLength: 2,
+        maxLength: 300,
+        example: "Apollo Hospital",
+      },
+      specialityId: {
+        type: "string",
+        example: "672a12345678901234567890",
+      },
+      language: {
+        type: "string",
+        maxLength: 20,
+        example: "en",
+      },
+      timezone: {
+        type: "string",
+        maxLength: 100,
+        example: "Asia/Kolkata",
+      },
+    },
+    additionalProperties: false,
+  },
+
+  //==================================================
   // Faculty
   //==================================================
 

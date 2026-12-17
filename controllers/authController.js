@@ -897,6 +897,264 @@ export const getMe = asyncHandler(async (req, res) => {
   });
 });
 
+
+ //==================================================
+ // UPDATE PROFILE
+ // PATCH /api/auth/profile
+ // Available for User and Admin
+ //==================================================
+
+//==================================================
+// UPDATE PROFILE
+// PATCH /api/auth/profile
+// Both User and Admin
+//==================================================
+
+export const updateProfile = asyncHandler(async (req, res) => {
+  const body = req.body;
+
+  // Validate request body.
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body)
+  ) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Please provide a valid request body.",
+    });
+  }
+
+  const allowedFields = [
+    "fullName",
+    "email",
+    "mobile",
+    "affiliation",
+    "specialityId",
+    "language",
+    "timezone",
+  ];
+
+  const requestedFields = Object.keys(body);
+
+  if (requestedFields.length === 0) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Please provide at least one field to update.",
+    });
+  }
+
+  // Reject unsupported fields, including profileImage and role.
+  const invalidFields = requestedFields.filter(
+    (field) => !allowedFields.includes(field),
+  );
+
+  if (invalidFields.length > 0) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: `These fields cannot be updated: ${invalidFields.join(", ")}.`,
+    });
+  }
+
+  const user = await User.findById(req.user._id);
+
+  if (!user) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "User not found.",
+    });
+  }
+
+  // Update Full Name.
+  if (body.fullName !== undefined) {
+    if (
+      typeof body.fullName !== "string" ||
+      body.fullName.trim().length < 2 ||
+      body.fullName.trim().length > 100
+    ) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Full name must contain 2 to 100 characters.",
+      });
+    }
+
+    user.fullName = body.fullName.trim();
+  }
+
+  // Update Email Directly (No OTP Verification).
+  if (body.email !== undefined) {
+    if (
+      typeof body.email !== "string" ||
+      !isValidEmail(body.email)
+    ) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Please provide a valid email address.",
+      });
+    }
+
+    const email = body.email.trim().toLowerCase();
+
+    const existingEmail = await User.findOne({
+      email,
+      _id: { $ne: user._id },
+    });
+
+    if (existingEmail) {
+      return errorResponse(res, {
+        statusCode: 409,
+        message: "Email is already registered.",
+      });
+    }
+
+    user.email = email;
+  }
+
+  // Update Mobile Directly (No OTP Verification).
+  if (body.mobile !== undefined) {
+    let mobile = null;
+
+    if (body.mobile !== null && body.mobile !== "") {
+      if (typeof body.mobile !== "string") {
+        return errorResponse(res, {
+          statusCode: 400,
+          message: "Mobile number must be a string.",
+        });
+      }
+
+      mobile = body.mobile.trim();
+
+      // Same 10-digit Indian mobile format used by your OTP login.
+      if (!/^[6-9]\d{9}$/.test(mobile)) {
+        return errorResponse(res, {
+          statusCode: 400,
+          message: "Please provide a valid 10-digit mobile number.",
+        });
+      }
+
+      const existingMobile = await User.findOne({
+        mobile,
+        _id: { $ne: user._id },
+      });
+
+      if (existingMobile) {
+        return errorResponse(res, {
+          statusCode: 409,
+          message: "Mobile number is already registered.",
+        });
+      }
+    }
+
+    user.mobile = mobile;
+  }
+
+  // Update Affiliation.
+  if (body.affiliation !== undefined) {
+    if (
+      typeof body.affiliation !== "string" ||
+      body.affiliation.trim().length < 2 ||
+      body.affiliation.trim().length > 300
+    ) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Affiliation must contain 2 to 300 characters.",
+      });
+    }
+
+    user.affiliation = body.affiliation.trim();
+  }
+
+  // Update Speciality.
+  if (body.specialityId !== undefined) {
+    if (
+      typeof body.specialityId !== "string" ||
+      !/^[a-f\d]{24}$/i.test(body.specialityId)
+    ) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid speciality ID.",
+      });
+    }
+
+    const specialityExists = await Speciality.exists({
+      _id: body.specialityId,
+    });
+
+    if (!specialityExists) {
+      return errorResponse(res, {
+        statusCode: 404,
+        message: "Speciality not found.",
+      });
+    }
+
+    user.specialityId = body.specialityId;
+  }
+
+  // Update Language.
+  if (body.language !== undefined) {
+    if (
+      typeof body.language !== "string" ||
+      !body.language.trim() ||
+      body.language.trim().length > 20
+    ) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Please provide a valid language.",
+      });
+    }
+
+    user.language = body.language.trim();
+  }
+
+  // Update Timezone.
+  if (body.timezone !== undefined) {
+    if (
+      typeof body.timezone !== "string" ||
+      !body.timezone.trim() ||
+      body.timezone.trim().length > 100
+    ) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Please provide a valid timezone.",
+      });
+    }
+
+    user.timezone = body.timezone.trim();
+  }
+
+  try {
+    await user.save();
+  } catch (error) {
+    // Handle duplicate key errors if two requests update
+    // the same unique email at nearly the same time.
+    if (error.code === 11000) {
+      const duplicateField = Object.keys(error.keyPattern || {})[0];
+
+      return errorResponse(res, {
+        statusCode: 409,
+        message:
+          duplicateField === "email"
+            ? "Email is already registered."
+            : "The provided value is already registered.",
+      });
+    }
+
+    throw error;
+  }
+
+  // Fetch safe profile data.
+  const updatedUser = await User.findById(user._id)
+    .select(
+      "fullName email mobile affiliation specialityId role status language timezone createdAt updatedAt",
+    )
+    .populate("specialityId", "specialityName");
+
+  return successResponse(res, {
+    message: "Profile updated successfully.",
+    data: updatedUser,
+  });
+});
+
 //==================================================
 // 12. ADMIN FORGOT PASSWORD
 // POST /api/auth/admin/forgot-password
