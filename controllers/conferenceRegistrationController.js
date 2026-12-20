@@ -307,6 +307,7 @@ export const registerForConference = asyncHandler(async (req, res) => {
       },
       {
         new: true,
+        runValidators: true,
       },
     );
 

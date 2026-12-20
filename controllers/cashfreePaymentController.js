@@ -148,6 +148,7 @@ export const confirmPaidRegistration = async ({
     },
     {
       new: true,
+      runValidators: true,
     },
   );
 
