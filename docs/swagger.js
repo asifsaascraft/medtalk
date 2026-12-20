@@ -19,7 +19,9 @@ const options = {
         description: "Local Development",
       },
       {
-        url: `${process.env.API_BASE_URL}/api`,
+        url: `${(
+          process.env.API_BASE_URL || "https://medtalk-l8td.onrender.com"
+        ).replace(/\/$/, "")}/api`,
         description: "Production",
       },
     ],
@@ -58,6 +60,21 @@ const options = {
         name: "Admin - Coupons",
         description:
           "Import Conference Coupons using Excel or CSV files and manage Conference Coupons.",
+      },
+      {
+        name: "Conference Registration",
+        description:
+          "User conference registration, coupon validation and personal registration history.",
+      },
+      {
+        name: "Admin - Conference Registrations",
+        description:
+          "Admin registration listing, filtering, detail and status management.",
+      },
+      {
+        name: "Payments - Cashfree",
+        description:
+          "Cashfree payment order creation, verification, webhook and payment details.",
       },
     ],
 

@@ -1,4 +1,3 @@
-
 import "./config/dns.js";
 
 import express from "express";
@@ -20,6 +19,13 @@ import userRoutes from "./routes/userRoutes.js";
 import conferenceRoutes from "./routes/conferenceRoutes.js";
 import hallRoutes from "./routes/hallRoutes.js";
 import couponRoutes from "./routes/couponRoutes.js";
+
+import conferenceRegistrationRoutes from "./routes/conferenceRegistrationRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
+
+import {
+  cashfreeWebhook,
+} from "./controllers/cashfreePaymentController.js";
 
 import errorHandler from "./middlewares/errorHandler.js";
 
@@ -86,6 +92,23 @@ app.use(compression());
 app.use(cors(corsOptions));
 app.use(limiter);
 
+//==================================================
+// Cashfree Webhook
+// Must be before express.json().
+//==================================================
+
+app.post(
+  "/api/payments/cashfree/webhook",
+  express.raw({
+    type: "application/json",
+  }),
+  cashfreeWebhook,
+);
+
+//==================================================
+// Body Parsers
+//==================================================
+
 app.use(
   express.json({
     limit: "10mb",
@@ -118,7 +141,10 @@ app.get("/", (req, res) => {
   });
 });
 
-// API Routes
+//==================================================
+// Existing API Routes
+//==================================================
+
 app.use("/api/specialities", specialityRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/faculties", facultyRoutes);
@@ -126,6 +152,8 @@ app.use("/api/users", userRoutes);
 app.use("/api/conferences", conferenceRoutes);
 app.use("/api/conferences/:conferenceId/halls", hallRoutes);
 app.use("/api/conferences/:conferenceId/coupons", couponRoutes);
+app.use("/api/conference-registrations", conferenceRegistrationRoutes);
+app.use("/api/payments", paymentRoutes);
 
 // 404 Route
 app.use((req, res) => {

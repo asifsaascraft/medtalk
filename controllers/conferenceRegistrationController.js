@@ -1,0 +1,651 @@
+import mongoose from "mongoose";
+import crypto from "crypto";
+import User from "../models/User.js";
+import Conference from "../models/Conference.js";
+import ConferenceRegistration from "../models/ConferenceRegistration.js";
+import Coupon from "../models/Coupon.js";
+
+import asyncHandler from "../utils/asyncHandler.js";
+
+import { successResponse, errorResponse } from "../utils/response.js";
+
+import { getPagination, buildPaginationMeta } from "../utils/pagination.js";
+
+import {
+  deleteCacheByPattern,
+} from "../utils/redisCache.js";
+
+//==================================================
+// Helpers
+//==================================================
+
+const clearRegistrationCache = async () => {
+  await deleteCacheByPattern("registrations:*");
+  await deleteCacheByPattern("registration:*");
+};
+
+const generateRegistrationNumber = () => {
+  return `MT-${Date.now()}-${crypto
+    .randomBytes(3)
+    .toString("hex")
+    .toUpperCase()}`;
+};
+
+const populateRegistration = (query) => {
+  return query
+    .populate(
+      "conferenceId",
+      "conferenceName startDateTime endDateTime venue conferenceType amount image banner",
+    )
+    .populate(
+      "userId",
+      "fullName email mobile affiliation specialityId profileImage",
+    )
+    .populate("couponId", "couponCode status");
+};
+
+const validateObjectId = (id) => {
+  return mongoose.Types.ObjectId.isValid(id);
+};
+
+const findActiveConference = async (conferenceId) => {
+  return Conference.findOne({
+    _id: conferenceId,
+    status: "Active",
+  });
+};
+
+const findUserRegistration = async (conferenceId, userId) => {
+  return ConferenceRegistration.findOne({
+    conferenceId,
+    userId,
+  });
+};
+
+//==================================================
+// Validate Restricted Conference Coupon
+// POST /api/conference-registrations/:conferenceId/validate-coupon
+//==================================================
+
+export const validateConferenceCoupon = asyncHandler(async (req, res) => {
+  const { conferenceId } = req.params;
+  const { couponCode } = req.body || {};
+
+  if (!validateObjectId(conferenceId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid conference ID.",
+    });
+  }
+
+  if (!couponCode?.trim()) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Coupon code is required.",
+    });
+  }
+
+  const conference = await findActiveConference(conferenceId);
+
+  if (!conference) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Active conference not found.",
+    });
+  }
+
+  if (conference.conferenceType !== "Restricted") {
+    return errorResponse(res, {
+      statusCode: 400,
+      message:
+        "Coupon registration is only available for Restricted conferences.",
+    });
+  }
+
+  const existingRegistration = await findUserRegistration(
+    conferenceId,
+    req.user._id,
+  );
+
+  if (existingRegistration) {
+    return errorResponse(res, {
+      statusCode: 409,
+      message: "You have already registered for this conference.",
+    });
+  }
+
+  const coupon = await Coupon.findOne({
+    conferenceId,
+    userId: req.user._id,
+    couponCode: couponCode.trim().toUpperCase(),
+    status: "Unused",
+  });
+
+  if (!coupon) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid, expired, already used, or unassigned coupon.",
+    });
+  }
+
+  return successResponse(res, {
+    message: "Coupon is valid.",
+    data: {
+      valid: true,
+      couponCode: coupon.couponCode,
+      conferenceId,
+      conferenceName: conference.conferenceName,
+      userId: req.user._id,
+    },
+  });
+});
+
+//==================================================
+// Register For Conference
+// POST /api/conference-registrations/:conferenceId/register
+//==================================================
+
+export const registerForConference = asyncHandler(async (req, res) => {
+  const { conferenceId } = req.params;
+  const { couponCode } = req.body || {};
+
+  if (!validateObjectId(conferenceId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid conference ID.",
+    });
+  }
+
+  const conference = await findActiveConference(conferenceId);
+
+  if (!conference) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Active conference not found.",
+    });
+  }
+
+  const existingRegistration = await findUserRegistration(
+    conferenceId,
+    req.user._id,
+  );
+
+  if (existingRegistration) {
+    return errorResponse(res, {
+      statusCode: 409,
+      message: "You have already registered for this conference.",
+      data: existingRegistration,
+    });
+  }
+
+  //==================================================
+  // Paid Conference
+  //==================================================
+
+  if (conference.conferenceType === "Paid") {
+    return errorResponse(res, {
+      statusCode: 400,
+      message:
+        "This is a Paid conference. Please create a Cashfree payment order.",
+      data: {
+        paymentRequired: true,
+        conferenceId,
+        amount: conference.amount,
+        currency: "INR",
+        paymentEndpoint: "/api/payments/cashfree/create-order",
+      },
+    });
+  }
+
+  //==================================================
+  // Free Conference
+  //==================================================
+
+  if (conference.conferenceType === "Free") {
+    try {
+      const registration = await ConferenceRegistration.create({
+        conferenceId,
+        userId: req.user._id,
+        registrationNumber: generateRegistrationNumber(),
+        conferenceType: "Free",
+        registrationStatus: "Confirmed",
+        paymentStatus: "NotRequired",
+        amount: 0,
+        currency: "INR",
+        confirmedAt: new Date(),
+      });
+
+      const populatedRegistration = await populateRegistration(
+        ConferenceRegistration.findById(registration._id),
+      );
+
+      await clearRegistrationCache();
+
+      return successResponse(res, {
+        statusCode: 201,
+        message: "Free conference registration completed successfully.",
+        data: populatedRegistration,
+      });
+    } catch (error) {
+      if (error.code === 11000) {
+        return errorResponse(res, {
+          statusCode: 409,
+          message: "You have already registered for this conference.",
+        });
+      }
+
+      throw error;
+    }
+  }
+
+  //==================================================
+  // Restricted Conference
+  //==================================================
+
+  if (conference.conferenceType === "Restricted") {
+    if (!couponCode?.trim()) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message:
+          "Coupon code is required for Restricted conference registration.",
+      });
+    }
+
+    const coupon = await Coupon.findOne({
+      conferenceId,
+      userId: req.user._id,
+      couponCode: couponCode.trim().toUpperCase(),
+      status: "Unused",
+    });
+
+    if (!coupon) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid, expired, already used, or unassigned coupon.",
+      });
+    }
+
+    let registration;
+
+    try {
+      registration = await ConferenceRegistration.create({
+        conferenceId,
+        userId: req.user._id,
+        registrationNumber: generateRegistrationNumber(),
+        conferenceType: "Restricted",
+        registrationStatus: "Confirmed",
+        paymentStatus: "NotRequired",
+        couponId: coupon._id,
+        couponCode: coupon.couponCode,
+        amount: 0,
+        currency: "INR",
+        confirmedAt: new Date(),
+      });
+    } catch (error) {
+      if (error.code === 11000) {
+        return errorResponse(res, {
+          statusCode: 409,
+          message: "You have already registered for this conference.",
+        });
+      }
+
+      throw error;
+    }
+
+    // Atomically mark the coupon as used.
+    const claimedCoupon = await Coupon.findOneAndUpdate(
+      {
+        _id: coupon._id,
+        conferenceId,
+        userId: req.user._id,
+        status: "Unused",
+      },
+      {
+        $set: {
+          status: "Used",
+        },
+      },
+      {
+        new: true,
+      },
+    );
+
+    if (!claimedCoupon) {
+      await ConferenceRegistration.deleteOne({
+        _id: registration._id,
+      });
+
+      return errorResponse(res, {
+        statusCode: 409,
+        message:
+          "This coupon has already been used. Please use another coupon.",
+      });
+    }
+
+    const populatedRegistration = await populateRegistration(
+      ConferenceRegistration.findById(registration._id),
+    );
+
+    await clearRegistrationCache();
+
+    return successResponse(res, {
+      statusCode: 201,
+      message: "Restricted conference registration completed successfully.",
+      data: populatedRegistration,
+    });
+  }
+
+  return errorResponse(res, {
+    statusCode: 400,
+    message: "Unsupported conference type.",
+  });
+});
+
+//==================================================
+// Get My Registrations
+// GET /api/conference-registrations/my
+//==================================================
+
+export const getMyRegistrations = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getPagination(req);
+
+  const query = {
+    userId: req.user._id,
+  };
+
+  const [registrations, total] = await Promise.all([
+    populateRegistration(
+      ConferenceRegistration.find(query)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+    ),
+
+    ConferenceRegistration.countDocuments(query),
+  ]);
+
+  return successResponse(res, {
+    message: "Your conference registrations fetched successfully.",
+    data: registrations,
+    pagination: buildPaginationMeta(total, page, limit),
+  });
+});
+
+//==================================================
+// Get My Registration By ID
+// GET /api/conference-registrations/my/:registrationId
+//==================================================
+
+export const getMyRegistrationById = asyncHandler(async (req, res) => {
+  const { registrationId } = req.params;
+
+  if (!validateObjectId(registrationId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid registration ID.",
+    });
+  }
+
+  const registration = await populateRegistration(
+    ConferenceRegistration.findOne({
+      _id: registrationId,
+      userId: req.user._id,
+    }),
+  );
+
+  if (!registration) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Registration not found.",
+    });
+  }
+
+  return successResponse(res, {
+    message: "Registration fetched successfully.",
+    data: registration,
+  });
+});
+
+//==================================================
+// Admin: Get Registrations
+// GET /api/conference-registrations
+//==================================================
+
+export const getRegistrations = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getPagination(req);
+
+  const query = {};
+
+  const {
+    conferenceId,
+    userId,
+    conferenceType,
+    registrationStatus,
+    paymentStatus,
+    search,
+  } = req.query;
+
+  if (conferenceId) {
+    if (!validateObjectId(conferenceId)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid conference ID.",
+      });
+    }
+
+    query.conferenceId = conferenceId;
+  }
+
+  if (userId) {
+    if (!validateObjectId(userId)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid user ID.",
+      });
+    }
+
+    query.userId = userId;
+  }
+
+  if (
+    conferenceType &&
+    ["Paid", "Free", "Restricted"].includes(conferenceType)
+  ) {
+    query.conferenceType = conferenceType;
+  }
+
+  if (
+    registrationStatus &&
+    ["PendingPayment", "Confirmed", "PaymentFailed", "Cancelled"].includes(
+      registrationStatus,
+    )
+  ) {
+    query.registrationStatus = registrationStatus;
+  }
+
+  if (
+    paymentStatus &&
+    ["NotRequired", "Pending", "Success", "Failed"].includes(paymentStatus)
+  ) {
+    query.paymentStatus = paymentStatus;
+  }
+
+  if (search?.trim()) {
+    const regex = new RegExp(
+      search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      "i",
+    );
+
+    const users = await User.find({
+      $or: [{ fullName: regex }, { email: regex }, { mobile: regex }],
+    }).select("_id");
+
+    const userIds = users.map((user) => user._id);
+
+    query.$or = [
+      { registrationNumber: regex },
+      { couponCode: regex },
+      { cashfreeOrderId: regex },
+      { userId: { $in: userIds } },
+    ];
+  }
+
+  const [registrations, total] = await Promise.all([
+    populateRegistration(
+      ConferenceRegistration.find(query)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+    ),
+
+    ConferenceRegistration.countDocuments(query),
+  ]);
+
+  return successResponse(res, {
+    message: "Conference registrations fetched successfully.",
+    data: registrations,
+    pagination: buildPaginationMeta(total, page, limit),
+  });
+});
+
+//==================================================
+// Admin: Get All Registrations Without Pagination
+// GET /api/conference-registrations/all
+//==================================================
+
+export const getAllRegistrations = asyncHandler(async (req, res) => {
+  const registrations = await populateRegistration(
+    ConferenceRegistration.find({}).sort({ createdAt: -1 }).limit(5000),
+  );
+
+  return successResponse(res, {
+    message: "Conference registrations fetched successfully.",
+    data: registrations,
+  });
+});
+
+//==================================================
+// Admin: Get Registration By ID
+// GET /api/conference-registrations/:registrationId
+//==================================================
+
+export const getRegistrationById = asyncHandler(async (req, res) => {
+  const { registrationId } = req.params;
+
+  if (!validateObjectId(registrationId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid registration ID.",
+    });
+  }
+
+  const registration = await populateRegistration(
+    ConferenceRegistration.findById(registrationId),
+  );
+
+  if (!registration) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Registration not found.",
+    });
+  }
+
+  return successResponse(res, {
+    message: "Registration fetched successfully.",
+    data: registration,
+  });
+});
+
+//==================================================
+// Admin: Update Registration Status
+// PATCH /api/conference-registrations/:registrationId/status
+//==================================================
+
+export const updateRegistrationStatus = asyncHandler(async (req, res) => {
+  const { registrationId } = req.params;
+  const { registrationStatus, adminRemarks } = req.body || {};
+
+  if (!validateObjectId(registrationId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid registration ID.",
+    });
+  }
+
+  if (!["Confirmed", "Cancelled"].includes(registrationStatus)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Registration status must be Confirmed or Cancelled.",
+    });
+  }
+
+  const registration = await ConferenceRegistration.findById(registrationId);
+
+  if (!registration) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Registration not found.",
+    });
+  }
+
+  if (registration.registrationStatus === "Cancelled") {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Cancelled registration cannot be modified.",
+    });
+  }
+
+  // A paid registration cannot be cancelled until a refund
+  // has been processed. Refund functionality is not implemented yet.
+  if (
+    registrationStatus === "Cancelled" &&
+    registration.conferenceType === "Paid" &&
+    registration.paymentStatus === "Success"
+  ) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message:
+        "This paid registration cannot be cancelled until its refund has been processed.",
+    });
+  }
+
+  // Paid registrations can only be confirmed after payment verification.
+  if (
+    registrationStatus === "Confirmed" &&
+    registration.conferenceType === "Paid" &&
+    registration.paymentStatus !== "Success"
+  ) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message:
+        "Paid registration cannot be confirmed before successful payment verification.",
+    });
+  }
+
+  registration.registrationStatus = registrationStatus;
+
+  if (registrationStatus === "Confirmed") {
+    registration.confirmedAt = registration.confirmedAt || new Date();
+  }
+
+  if (registrationStatus === "Cancelled") {
+    registration.cancelledAt = new Date();
+  }
+
+  if (adminRemarks !== undefined) {
+    registration.adminRemarks = adminRemarks;
+  }
+
+  await registration.save();
+
+  const populatedRegistration = await populateRegistration(
+    ConferenceRegistration.findById(registration._id),
+  );
+
+  await clearRegistrationCache();
+
+  return successResponse(res, {
+    message: "Registration status updated successfully.",
+    data: populatedRegistration,
+  });
+});

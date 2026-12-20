@@ -1,0 +1,86 @@
+import express from "express";
+
+import protect from "../middlewares/protect.js";
+import authorize from "../middlewares/authorize.js";
+
+import {
+  validateConferenceCoupon,
+  registerForConference,
+  getMyRegistrations,
+  getMyRegistrationById,
+  getRegistrations,
+  getAllRegistrations,
+  getRegistrationById,
+  updateRegistrationStatus,
+} from "../controllers/conferenceRegistrationController.js";
+
+const router = express.Router();
+
+// All registration APIs require authentication.
+router.use(protect);
+
+//==================================================
+// USER APIs
+//==================================================
+
+// Validate coupon before Restricted registration.
+router.post(
+  "/:conferenceId/validate-coupon",
+  authorize("user"),
+  validateConferenceCoupon,
+);
+
+// Register for Free or Restricted conference.
+router.post(
+  "/:conferenceId/register",
+  authorize("user"),
+  registerForConference,
+);
+
+// Get current user's registrations.
+router.get(
+  "/my",
+  authorize("user"),
+  getMyRegistrations,
+);
+
+// Get current user's registration by ID.
+router.get(
+  "/my/:registrationId",
+  authorize("user"),
+  getMyRegistrationById,
+);
+
+//==================================================
+// ADMIN APIs
+//==================================================
+
+// Get registrations with pagination and filters.
+router.get(
+  "/",
+  authorize("admin"),
+  getRegistrations,
+);
+
+// Get registrations without pagination.
+router.get(
+  "/all",
+  authorize("admin"),
+  getAllRegistrations,
+);
+
+// Get registration details.
+router.get(
+  "/:registrationId",
+  authorize("admin"),
+  getRegistrationById,
+);
+
+// Update registration status.
+router.patch(
+  "/:registrationId/status",
+  authorize("admin"),
+  updateRegistrationStatus,
+);
+
+export default router;

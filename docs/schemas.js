@@ -1576,6 +1576,540 @@ export const schemas = {
       },
     },
   },
+
+  //==================================================
+  // Conference Registration Schemas
+  //==================================================
+
+  ConferenceRegistration: {
+    type: "object",
+    properties: {
+      _id: {
+        type: "string",
+        example: "672d12345678901234567890",
+      },
+      conferenceId: {
+        type: "object",
+        properties: {
+          _id: {
+            type: "string",
+            example: "672a12345678901234567890",
+          },
+          conferenceName: {
+            type: "string",
+            example: "Annual Medical Conference 2026",
+          },
+          startDateTime: {
+            type: "string",
+            format: "date-time",
+          },
+          endDateTime: {
+            type: "string",
+            format: "date-time",
+          },
+          venue: {
+            type: "string",
+            example: "Hyderabad International Convention Centre",
+          },
+          conferenceType: {
+            type: "string",
+            enum: ["Paid", "Free", "Restricted"],
+            example: "Paid",
+          },
+          amount: {
+            type: "number",
+            example: 1500,
+          },
+          image: {
+            type: "string",
+            nullable: true,
+          },
+          banner: {
+            type: "string",
+            nullable: true,
+          },
+        },
+      },
+      userId: {
+        type: "object",
+        properties: {
+          _id: {
+            type: "string",
+            example: "672e12345678901234567890",
+          },
+          fullName: {
+            type: "string",
+            example: "Rahul Sharma",
+          },
+          email: {
+            type: "string",
+            format: "email",
+            example: "rahul@example.com",
+          },
+          mobile: {
+            type: "string",
+            example: "9876543210",
+          },
+          affiliation: {
+            type: "string",
+            example: "Apollo Hospital",
+          },
+          specialityId: {
+            type: "string",
+            example: "672a12345678901234567890",
+          },
+          profileImage: {
+            type: "string",
+            nullable: true,
+            example: null,
+          },
+        },
+      },
+      registrationNumber: {
+        type: "string",
+        example: "MT-1765000000000-A1B2C3",
+      },
+      conferenceType: {
+        type: "string",
+        enum: ["Paid", "Free", "Restricted"],
+        example: "Paid",
+      },
+      registrationStatus: {
+        type: "string",
+        enum: ["PendingPayment", "Confirmed", "PaymentFailed", "Cancelled"],
+        example: "Confirmed",
+      },
+      paymentStatus: {
+        type: "string",
+        enum: ["NotRequired", "Pending", "Success", "Failed"],
+        example: "Success",
+      },
+      couponId: {
+        type: "object",
+        nullable: true,
+        properties: {
+          _id: {
+            type: "string",
+            example: "672f12345678901234567890",
+          },
+          couponCode: {
+            type: "string",
+            example: "A1B2C3D4",
+          },
+          status: {
+            type: "string",
+            enum: ["Unused", "Used", "Expired"],
+            example: "Used",
+          },
+        },
+      },
+      couponCode: {
+        type: "string",
+        nullable: true,
+        example: null,
+      },
+      amount: {
+        type: "number",
+        example: 1500,
+      },
+      currency: {
+        type: "string",
+        example: "INR",
+      },
+      paymentGateway: {
+        type: "string",
+        nullable: true,
+        enum: ["Cashfree", null],
+        example: "Cashfree",
+      },
+      cashfreeOrderId: {
+        type: "string",
+        nullable: true,
+        example: "MT_1765000000000_a1b2c3d4",
+      },
+      cashfreePaymentId: {
+        type: "string",
+        nullable: true,
+        example: "123456789012",
+      },
+      paymentMethod: {
+        type: "string",
+        nullable: true,
+        example: "upi",
+      },
+      paidAt: {
+        type: "string",
+        format: "date-time",
+        nullable: true,
+      },
+      confirmedAt: {
+        type: "string",
+        format: "date-time",
+        nullable: true,
+      },
+      cancelledAt: {
+        type: "string",
+        format: "date-time",
+        nullable: true,
+      },
+      adminRemarks: {
+        type: "string",
+        nullable: true,
+        example: null,
+      },
+      createdAt: {
+        type: "string",
+        format: "date-time",
+      },
+      updatedAt: {
+        type: "string",
+        format: "date-time",
+      },
+    },
+  },
+
+  RegistrationSuccessResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+        example: "Registration fetched successfully.",
+      },
+      data: {
+        $ref: "#/components/schemas/ConferenceRegistration",
+      },
+    },
+  },
+
+  RegistrationsListResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+        example: "Conference registrations fetched successfully.",
+      },
+      data: {
+        type: "array",
+        items: {
+          $ref: "#/components/schemas/ConferenceRegistration",
+        },
+      },
+    },
+  },
+
+  RegistrationsPaginatedResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+        example: "Conference registrations fetched successfully.",
+      },
+      data: {
+        type: "array",
+        items: {
+          $ref: "#/components/schemas/ConferenceRegistration",
+        },
+      },
+      pagination: {
+        type: "object",
+        properties: {
+          page: {
+            type: "integer",
+            example: 1,
+          },
+          limit: {
+            type: "integer",
+            example: 20,
+          },
+          total: {
+            type: "integer",
+            example: 45,
+          },
+          totalPages: {
+            type: "integer",
+            example: 3,
+          },
+          from: {
+            type: "integer",
+            example: 1,
+          },
+          to: {
+            type: "integer",
+            example: 20,
+          },
+          hasPreviousPage: {
+            type: "boolean",
+            example: false,
+          },
+          hasNextPage: {
+            type: "boolean",
+            example: true,
+          },
+        },
+      },
+    },
+  },
+
+  CouponValidationResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+        example: "Coupon is valid.",
+      },
+      data: {
+        type: "object",
+        properties: {
+          valid: {
+            type: "boolean",
+            example: true,
+          },
+          couponCode: {
+            type: "string",
+            example: "A1B2C3D4",
+          },
+          conferenceId: {
+            type: "string",
+            example: "672a12345678901234567890",
+          },
+          conferenceName: {
+            type: "string",
+            example: "Annual Medical Conference 2026",
+          },
+          userId: {
+            type: "string",
+            example: "672e12345678901234567890",
+          },
+        },
+      },
+    },
+  },
+
+  //==================================================
+  // Cashfree Payment Schemas
+  //==================================================
+
+  CashfreeCreateOrderRequest: {
+    type: "object",
+    required: ["conferenceId"],
+    properties: {
+      conferenceId: {
+        type: "string",
+        example: "672a12345678901234567890",
+        description: "MongoDB ID of the Paid conference.",
+      },
+    },
+  },
+
+  CashfreeOrderResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+        example: "Cashfree payment order created successfully.",
+      },
+      data: {
+        type: "object",
+        properties: {
+          registrationId: {
+            type: "string",
+            example: "672d12345678901234567890",
+          },
+          registrationNumber: {
+            type: "string",
+            example: "MT-1765000000000-A1B2C3",
+          },
+          orderId: {
+            type: "string",
+            example: "MT_1765000000000_a1b2c3d4",
+          },
+          paymentSessionId: {
+            type: "string",
+            example: "session_xxxxxxxxxxxxxxxxx",
+            description:
+              "Pass this value to the Cashfree frontend checkout SDK.",
+          },
+          orderStatus: {
+            type: "string",
+            example: "ACTIVE",
+          },
+          amount: {
+            type: "number",
+            example: 1500,
+          },
+          currency: {
+            type: "string",
+            example: "INR",
+          },
+          paymentGateway: {
+            type: "string",
+            example: "Cashfree",
+          },
+        },
+      },
+    },
+  },
+
+  CashfreeVerifyPendingResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+        example: "Payment is not completed yet.",
+      },
+      data: {
+        type: "object",
+        properties: {
+          orderId: {
+            type: "string",
+            example: "MT_1765000000000_a1b2c3d4",
+          },
+          orderStatus: {
+            type: "string",
+            example: "ACTIVE",
+          },
+          registrationStatus: {
+            type: "string",
+            example: "PendingPayment",
+          },
+          paymentStatus: {
+            type: "string",
+            example: "Pending",
+          },
+        },
+      },
+    },
+  },
+
+  PaymentDetailsResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+        example: "Payment details fetched successfully.",
+      },
+      data: {
+        type: "object",
+        properties: {
+          registrationId: {
+            type: "string",
+            example: "672d12345678901234567890",
+          },
+          registrationNumber: {
+            type: "string",
+            example: "MT-1765000000000-A1B2C3",
+          },
+          conferenceId: {
+            type: "string",
+            example: "672a12345678901234567890",
+          },
+          conferenceType: {
+            type: "string",
+            enum: ["Paid", "Free", "Restricted"],
+            example: "Paid",
+          },
+          registrationStatus: {
+            type: "string",
+            enum: ["PendingPayment", "Confirmed", "PaymentFailed", "Cancelled"],
+            example: "Confirmed",
+          },
+          paymentStatus: {
+            type: "string",
+            enum: ["NotRequired", "Pending", "Success", "Failed"],
+            example: "Success",
+          },
+          amount: {
+            type: "number",
+            example: 1500,
+          },
+          currency: {
+            type: "string",
+            example: "INR",
+          },
+          paymentGateway: {
+            type: "string",
+            nullable: true,
+            example: "Cashfree",
+          },
+          cashfreeOrderId: {
+            type: "string",
+            nullable: true,
+            example: "MT_1765000000000_a1b2c3d4",
+          },
+          cashfreePaymentId: {
+            type: "string",
+            nullable: true,
+            example: "123456789012",
+          },
+          paymentMethod: {
+            type: "string",
+            nullable: true,
+            example: "upi",
+          },
+          paidAt: {
+            type: "string",
+            format: "date-time",
+            nullable: true,
+          },
+          confirmedAt: {
+            type: "string",
+            format: "date-time",
+            nullable: true,
+          },
+        },
+      },
+    },
+  },
+
+  ErrorResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: false,
+      },
+      message: {
+        type: "string",
+        example: "Invalid registration ID.",
+      },
+      errors: {
+        nullable: true,
+        example: null,
+      },
+      data: {
+        nullable: true,
+        example: null,
+      },
+    },
+  },
 };
 
 export default schemas;
