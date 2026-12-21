@@ -425,6 +425,203 @@ const conferenceRegistrationPaths = {
     },
   },
 
+
+  //==================================================
+  // ADMIN: GET CONFERENCE REGISTERED USERS (PAGINATED)
+  //==================================================
+
+  "/conference-registrations/conference/{conferenceId}/users": {
+    get: {
+      tags: ["Admin - Conference Registrations"],
+      summary: "Get Conference Registered Users (Paginated)",
+      description:
+        "Admin-only endpoint. Returns users registered for a particular conference with pagination. Supports filtering by registration status and searching by user's full name, email or mobile number. Results are sorted by newest registration first.",
+      security: [{ bearerAuth: [] }],
+      parameters: [
+        {
+          name: "conferenceId",
+          in: "path",
+          required: true,
+          description: "MongoDB ObjectId of the conference.",
+          schema: {
+            type: "string",
+            example: "672a12345678901234567890",
+          },
+        },
+        {
+          name: "page",
+          in: "query",
+          required: false,
+          description: "Page number. Defaults to 1.",
+          schema: {
+            type: "integer",
+            minimum: 1,
+            default: 1,
+            example: 1,
+          },
+        },
+        {
+          name: "limit",
+          in: "query",
+          required: false,
+          description:
+            "Number of registered users per page. Defaults to 20; maximum is 100.",
+          schema: {
+            type: "integer",
+            minimum: 1,
+            maximum: 100,
+            default: 20,
+            example: 10,
+          },
+        },
+        {
+          name: "registrationStatus",
+          in: "query",
+          required: false,
+          description: "Filter users by registration status.",
+          schema: {
+            type: "string",
+            enum: [
+              "PendingPayment",
+              "Confirmed",
+              "PaymentFailed",
+              "Cancelled",
+            ],
+            example: "Confirmed",
+          },
+        },
+        {
+          name: "search",
+          in: "query",
+          required: false,
+          description: "Search by user full name, email or mobile number.",
+          schema: {
+            type: "string",
+            example: "Rahul",
+          },
+        },
+      ],
+      responses: {
+        200: {
+          description: "Conference registered users fetched successfully.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref:
+                  "#/components/schemas/ConferenceRegisteredUsersPaginatedResponse",
+              },
+            },
+          },
+        },
+        400: {
+          description: "Invalid conference ID or registration status.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/ErrorResponse",
+              },
+            },
+          },
+        },
+        401: {
+          description: "Authentication required.",
+        },
+        403: {
+          description: "Admin access required.",
+        },
+        404: {
+          description: "Conference not found.",
+        },
+      },
+    },
+  },
+
+  //==================================================
+  // ADMIN: GET ALL CONFERENCE REGISTERED USERS
+  // WITHOUT PAGINATION
+  //==================================================
+
+  "/conference-registrations/conference/{conferenceId}/users/all": {
+    get: {
+      tags: ["Admin - Conference Registrations"],
+      summary: "Get All Conference Registered Users Without Pagination",
+      description:
+        "Admin-only endpoint. Returns all users registered for a particular conference without pagination. Supports filtering by registration status and searching by user's full name, email or mobile number. Results are sorted by newest registration first.",
+      security: [{ bearerAuth: [] }],
+      parameters: [
+        {
+          name: "conferenceId",
+          in: "path",
+          required: true,
+          description: "MongoDB ObjectId of the conference.",
+          schema: {
+            type: "string",
+            example: "672a12345678901234567890",
+          },
+        },
+        {
+          name: "registrationStatus",
+          in: "query",
+          required: false,
+          description: "Filter users by registration status.",
+          schema: {
+            type: "string",
+            enum: [
+              "PendingPayment",
+              "Confirmed",
+              "PaymentFailed",
+              "Cancelled",
+            ],
+            example: "Confirmed",
+          },
+        },
+        {
+          name: "search",
+          in: "query",
+          required: false,
+          description: "Search by user full name, email or mobile number.",
+          schema: {
+            type: "string",
+            example: "Rahul",
+          },
+        },
+      ],
+      responses: {
+        200: {
+          description: "All conference registered users fetched successfully.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref:
+                  "#/components/schemas/ConferenceRegisteredUsersListResponse",
+              },
+            },
+          },
+        },
+        400: {
+          description: "Invalid conference ID or registration status.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/ErrorResponse",
+              },
+            },
+          },
+        },
+        401: {
+          description: "Authentication required.",
+        },
+        403: {
+          description: "Admin access required.",
+        },
+        404: {
+          description: "Conference not found.",
+        },
+      },
+    },
+  },
+
+
   "/conference-registrations/{registrationId}": {
     get: {
       tags: ["Admin - Conference Registrations"],

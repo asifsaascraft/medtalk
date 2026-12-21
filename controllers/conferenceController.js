@@ -2,7 +2,8 @@ import mongoose from "mongoose";
 
 import Conference from "../models/Conference.js";
 import Speciality from "../models/Speciality.js";
-
+import Hall from "../models/Hall.js";
+import ConferenceRegistration from "../models/ConferenceRegistration.js";
 import asyncHandler from "../utils/asyncHandler.js";
 
 import { successResponse, errorResponse } from "../utils/response.js";
@@ -42,7 +43,99 @@ const CONFERENCE_SORT_FIELDS = [
 ];
 
 const CONFERENCE_SELECT_FIELDS =
-  "conferenceName specialityId startDateTime endDateTime venue conferenceType amount image banner brochureUpload conferenceDetail status createdAt updatedAt";
+  "conferenceName slug specialityId startDateTime endDateTime venue conferenceType amount image banner brochureUpload conferenceDetail status createdAt updatedAt";
+
+//==================================================
+// Helper: Generate Conference Slug
+//==================================================
+
+const slugify = (value) => {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+};
+
+//==================================================
+// Helper: Generate Unique Conference Slug
+//==================================================
+
+const generateUniqueConferenceSlug = async (
+  conferenceName,
+  excludeId = null,
+) => {
+  const baseSlug = slugify(conferenceName);
+
+  if (!baseSlug) {
+    throw new Error("Unable to generate conference slug.");
+  }
+
+  let slug = baseSlug;
+  let counter = 2;
+
+  while (true) {
+    const query = { slug };
+
+    if (excludeId) {
+      query._id = { $ne: excludeId };
+    }
+
+    const existingConference = await Conference.exists(query);
+
+    if (!existingConference) {
+      return slug;
+    }
+
+    slug = `${baseSlug}-${counter}`;
+    counter += 1;
+  }
+};
+
+//==================================================
+// Helper: Resolve Conference Identifier
+// Supports old ObjectId and new slug routes.
+//==================================================
+
+const getConferenceLookup = (req) => {
+  const { id, slug } = req.params;
+
+  // Existing ObjectId API.
+  if (id !== undefined) {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return {
+        error: "Invalid conference ID.",
+      };
+    }
+
+    return {
+      query: { _id: id },
+      cacheIdentifier: id,
+    };
+  }
+
+  // New slug API.
+  if (typeof slug === "string" && slug.trim()) {
+    const normalizedSlug = slug.trim().toLowerCase();
+
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedSlug)) {
+      return {
+        error: "Invalid conference slug.",
+      };
+    }
+
+    return {
+      query: { slug: normalizedSlug },
+      cacheIdentifier: `slug:${normalizedSlug}`,
+    };
+  }
+
+  return {
+    error: "Conference identifier is required.",
+  };
+};
 
 //==================================================
 // Helper: Clear Conference Cache
@@ -238,8 +331,11 @@ export const createConference = asyncHandler(async (req, res) => {
   }
 
   try {
+    const slug = await generateUniqueConferenceSlug(conferenceName.trim());
+
     const conference = await Conference.create({
       conferenceName: conferenceName.trim(),
+      slug,
       specialityId,
       startDateTime,
       endDateTime,
@@ -349,16 +445,16 @@ export const getAllConferences = asyncHandler(async (req, res) => {
 //==================================================
 
 export const getConferenceById = asyncHandler(async (req, res) => {
-  const { id } = req.params;
+  const { query, error, cacheIdentifier } = getConferenceLookup(req);
 
-  if (!mongoose.Types.ObjectId.isValid(id)) {
+  if (error) {
     return errorResponse(res, {
       statusCode: 400,
-      message: "Invalid conference ID.",
+      message: error,
     });
   }
 
-  const cacheKey = `conference:${id}`;
+  const cacheKey = `conference:${cacheIdentifier}`;
 
   const cachedData = await getCache(cacheKey);
 
@@ -369,7 +465,7 @@ export const getConferenceById = asyncHandler(async (req, res) => {
     });
   }
 
-  const conference = await Conference.findById(id)
+  const conference = await Conference.findOne(query)
     .select(CONFERENCE_SELECT_FIELDS)
     .populate("specialityId", "specialityName");
 
@@ -392,67 +488,130 @@ export const getConferenceById = asyncHandler(async (req, res) => {
 // Public: Get Active Conference Details By ID
 //==================================================
 
-export const getPublicConferenceById =
-  asyncHandler(async (req, res) => {
-    const { id } = req.params;
+export const getPublicConferenceById = asyncHandler(async (req, res) => {
+  const { query, error, cacheIdentifier } = getConferenceLookup(req);
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return errorResponse(res, {
-        statusCode: 400,
-        message: "Invalid conference ID.",
-      });
-    }
-
-    const cacheKey = `conference:public:${id}`;
-
-    const cachedData = await getCache(cacheKey);
-
-    if (cachedData) {
-      return successResponse(res, {
-        message:
-          "Conference details fetched successfully (from cache).",
-        data: cachedData,
-      });
-    }
-
-    const conference =
-      await Conference.findOne({
-        _id: id,
-        status: "Active",
-      })
-        .select(CONFERENCE_SELECT_FIELDS)
-        .populate(
-          "specialityId",
-          "specialityName",
-        );
-
-    if (!conference) {
-      return errorResponse(res, {
-        statusCode: 404,
-        message:
-          "Conference not found.",
-      });
-    }
-
-    await setCache(
-      cacheKey,
-      conference,
-      3600,
-    );
-
-    return successResponse(res, {
-      message:
-        "Conference details fetched successfully.",
-      data: conference,
+  if (error) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: error,
     });
+  }
+
+  const cacheKey = `conference:public:${cacheIdentifier}`;
+
+  const cachedData = await getCache(cacheKey);
+
+  if (cachedData) {
+    return successResponse(res, {
+      message: "Conference details fetched successfully (from cache).",
+      data: cachedData,
+    });
+  }
+
+  const conference = await Conference.findOne({
+    ...query,
+    status: "Active",
+  })
+    .select(CONFERENCE_SELECT_FIELDS)
+    .populate("specialityId", "specialityName");
+
+  if (!conference) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Conference not found.",
+    });
+  }
+
+  await setCache(cacheKey, conference, 3600);
+
+  return successResponse(res, {
+    message: "Conference details fetched successfully.",
+    data: conference,
   });
+});
+
+//==================================================
+// User: Get Registered Conference Details
+// GET /api/conferences/:id/registered-details
+//==================================================
+
+export const getRegisteredConferenceDetails = asyncHandler(async (req, res) => {
+  const { query, error } = getConferenceLookup(req);
+
+  if (error) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: error,
+    });
+  }
+
+  // Find conference using ObjectId or slug.
+  const conference = await Conference.findOne(query).populate("specialityId");
+
+  if (!conference) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Conference not found.",
+    });
+  }
+
+  // Always use the internal MongoDB ObjectId for relationships.
+  const conferenceId = conference._id;
+
+  // Check confirmed registration.
+  const registration = await ConferenceRegistration.findOne({
+    conferenceId,
+    userId: req.user._id,
+    registrationStatus: "Confirmed",
+  }).select(
+    "registrationNumber conferenceType registrationStatus paymentStatus amount currency confirmedAt createdAt",
+  );
+
+  if (!registration) {
+    return errorResponse(res, {
+      statusCode: 403,
+      message:
+        "You must have a confirmed registration to access this conference.",
+    });
+  }
+
+  // Get all halls belonging to this conference.
+  const halls = await Hall.find({
+    conferenceId,
+  }).sort({
+    hallName: 1,
+  });
+
+  return successResponse(res, {
+    message: "Registered conference details fetched successfully.",
+    data: {
+      conference: conference.toObject({
+        virtuals: true,
+      }),
+
+      registration: {
+        registrationNumber: registration.registrationNumber,
+        conferenceType: registration.conferenceType,
+        registrationStatus: registration.registrationStatus,
+        paymentStatus: registration.paymentStatus,
+        amount: registration.amount,
+        currency: registration.currency,
+        confirmedAt: registration.confirmedAt,
+        registeredAt: registration.createdAt,
+      },
+
+      halls,
+    },
+  });
+});
 
 //==================================================
 // Update Conference (Admin Only)
 //==================================================
 
 export const updateConference = asyncHandler(async (req, res) => {
-  const { id } = req.params;
+  const { query, error } = getConferenceLookup(req);
 
   const {
     conferenceName,
@@ -472,16 +631,16 @@ export const updateConference = asyncHandler(async (req, res) => {
     await deleteUploadedFiles(req.uploadedS3Objects || []);
   };
 
-  if (!mongoose.Types.ObjectId.isValid(id)) {
+  if (error) {
     await cleanupNewUploads();
 
     return errorResponse(res, {
       statusCode: 400,
-      message: "Invalid conference ID.",
+      message: error,
     });
   }
 
-  const conference = await Conference.findById(id);
+  const conference = await Conference.findOne(query);
 
   if (!conference) {
     await cleanupNewUploads();
@@ -638,6 +797,15 @@ export const updateConference = asyncHandler(async (req, res) => {
       conference.status = status;
     }
 
+    // Backfill slug for an older conference document
+    // if it does not have one yet.
+    if (!conference.slug) {
+      conference.slug = await generateUniqueConferenceSlug(
+        conference.conferenceName,
+        conference._id,
+      );
+    }
+
     await conference.save();
 
     await conference.populate("specialityId", "specialityName");
@@ -664,17 +832,18 @@ export const updateConference = asyncHandler(async (req, res) => {
 // Delete Conference (Admin Only)
 //==================================================
 
-export const deleteConference = asyncHandler(async (req, res) => {
-  const { id } = req.params;
 
-  if (!mongoose.Types.ObjectId.isValid(id)) {
+export const deleteConference = asyncHandler(async (req, res) => {
+  const { query, error } = getConferenceLookup(req);
+
+  if (error) {
     return errorResponse(res, {
       statusCode: 400,
-      message: "Invalid conference ID.",
+      message: error,
     });
   }
 
-  const conference = await Conference.findById(id);
+  const conference = await Conference.findOne(query);
 
   if (!conference) {
     return errorResponse(res, {
@@ -694,6 +863,7 @@ export const deleteConference = asyncHandler(async (req, res) => {
     message: "Conference deleted successfully.",
   });
 });
+
 
 //==================================================
 // Public: Get Active Conferences (Paginated)

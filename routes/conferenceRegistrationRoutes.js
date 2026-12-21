@@ -10,6 +10,8 @@ import {
   getMyRegistrationById,
   getRegistrations,
   getAllRegistrations,
+  getConferenceRegisteredUsers,
+  getAllConferenceRegisteredUsers,
   getRegistrationById,
   updateRegistrationStatus,
 } from "../controllers/conferenceRegistrationController.js";
@@ -38,43 +40,37 @@ router.post(
 );
 
 // Get current user's registrations.
-router.get(
-  "/my",
-  authorize("user"),
-  getMyRegistrations,
-);
+router.get("/my", authorize("user"), getMyRegistrations);
 
 // Get current user's registration by ID.
-router.get(
-  "/my/:registrationId",
-  authorize("user"),
-  getMyRegistrationById,
-);
+router.get("/my/:registrationId", authorize("user"), getMyRegistrationById);
 
 //==================================================
 // ADMIN APIs
 //==================================================
 
 // Get registrations with pagination and filters.
-router.get(
-  "/",
-  authorize("admin"),
-  getRegistrations,
-);
+router.get("/", authorize("admin"), getRegistrations);
 
 // Get registrations without pagination.
+router.get("/all", authorize("admin"), getAllRegistrations);
+
+// Get registered users with pagination.
 router.get(
-  "/all",
+  "/conference/:conferenceId/users",
   authorize("admin"),
-  getAllRegistrations,
+  getConferenceRegisteredUsers,
+);
+
+// Get all registered users without pagination.
+router.get(
+  "/conference/:conferenceId/users/all",
+  authorize("admin"),
+  getAllConferenceRegisteredUsers,
 );
 
 // Get registration details.
-router.get(
-  "/:registrationId",
-  authorize("admin"),
-  getRegistrationById,
-);
+router.get("/:registrationId", authorize("admin"), getRegistrationById);
 
 // Update registration status.
 router.patch(

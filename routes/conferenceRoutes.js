@@ -7,6 +7,7 @@ import {
   getAllConferences,
   getConferenceById,
   getPublicConferenceById,
+  getRegisteredConferenceDetails,
   updateConference,
   deleteConference,
   getPublicConferences,
@@ -25,35 +26,61 @@ const router = express.Router();
 // PUBLIC ROUTES
 //==================================================
 
-// Active conferences with pagination
+// Active conferences with pagination.
 router.get("/public", getPublicConferences);
 
-// Active conferences without pagination
+// Active conferences without pagination.
 router.get("/public/all", getAllPublicConferences);
 
-// Active conferences by type with pagination
+// Active conferences by type with pagination.
 router.get(
   "/public/type/:conferenceType",
   getPublicConferencesByType,
 );
 
-// Active conferences by type without pagination
+// Active conferences by type without pagination.
 router.get(
   "/public/type/:conferenceType/all",
   getAllPublicConferencesByType,
 );
 
-// Conference Details
+// New: Public conference details using slug.
+router.get(
+  "/public/slug/:slug",
+  getPublicConferenceById,
+);
+
+// Existing: Public conference details using ObjectId.
 router.get(
   "/public/:id",
   getPublicConferenceById,
 );
 
 //==================================================
+// USER: REGISTERED CONFERENCE DETAILS
+//==================================================
+
+// New: Registered conference details using slug.
+router.get(
+  "/slug/:slug/registered-details",
+  protect,
+  authorize("user"),
+  getRegisteredConferenceDetails,
+);
+
+// Existing: Registered conference details using ObjectId.
+router.get(
+  "/:id/registered-details",
+  protect,
+  authorize("user"),
+  getRegisteredConferenceDetails,
+);
+
+//==================================================
 // ADMIN ROUTES
 //==================================================
 
-// Get all conferences with pagination
+// Get all conferences with pagination.
 router.get(
   "/",
   protect,
@@ -61,7 +88,7 @@ router.get(
   getConferences,
 );
 
-// Get all conferences without pagination
+// Get all conferences without pagination.
 router.get(
   "/all",
   protect,
@@ -69,7 +96,7 @@ router.get(
   getAllConferences,
 );
 
-// Create conference
+// Create conference.
 router.post(
   "/",
   protect,
@@ -78,7 +105,40 @@ router.post(
   createConference,
 );
 
-// Get conference by ID
+//==================================================
+// ADMIN: SLUG-BASED ROUTES
+//==================================================
+
+// Get conference by slug.
+router.get(
+  "/slug/:slug",
+  protect,
+  authorize("admin"),
+  getConferenceById,
+);
+
+// Update conference by slug.
+router.put(
+  "/slug/:slug",
+  protect,
+  authorize("admin"),
+  uploadConferenceFiles,
+  updateConference,
+);
+
+// Delete conference by slug.
+router.delete(
+  "/slug/:slug",
+  protect,
+  authorize("admin"),
+  deleteConference,
+);
+
+//==================================================
+// ADMIN: EXISTING OBJECTID ROUTES
+//==================================================
+
+// Get conference by ID.
 router.get(
   "/:id",
   protect,
@@ -86,7 +146,7 @@ router.get(
   getConferenceById,
 );
 
-// Update conference
+// Update conference by ID.
 router.put(
   "/:id",
   protect,
@@ -95,7 +155,7 @@ router.put(
   updateConference,
 );
 
-// Delete conference
+// Delete conference by ID.
 router.delete(
   "/:id",
   protect,

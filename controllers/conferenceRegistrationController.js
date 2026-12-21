@@ -525,6 +525,243 @@ export const getAllRegistrations = asyncHandler(async (req, res) => {
   });
 });
 
+
+//==================================================
+// Admin: Get All Users Registered For Conference
+// GET /api/conference-registrations/conference/:conferenceId/users
+//==================================================
+
+export const getConferenceRegisteredUsers = asyncHandler(
+  async (req, res) => {
+    const { conferenceId } = req.params;
+
+    const {
+      registrationStatus,
+      search,
+    } = req.query;
+
+    // Validate Conference ID
+    if (!validateObjectId(conferenceId)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid conference ID.",
+      });
+    }
+
+    // Check Conference Exists
+    const conference = await Conference.findById(conferenceId)
+      .select("_id conferenceName");
+
+    if (!conference) {
+      return errorResponse(res, {
+        statusCode: 404,
+        message: "Conference not found.",
+      });
+    }
+
+    // Validate Registration Status
+    const validStatuses = [
+      "PendingPayment",
+      "Confirmed",
+      "PaymentFailed",
+      "Cancelled",
+    ];
+
+    if (
+      registrationStatus &&
+      !validStatuses.includes(registrationStatus)
+    ) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid registration status.",
+      });
+    }
+
+    // Build Registration Query
+    const query = {
+      conferenceId,
+    };
+
+    if (registrationStatus) {
+      query.registrationStatus = registrationStatus;
+    }
+
+    // Search User By Name, Email or Mobile
+    if (search?.trim()) {
+      const regex = new RegExp(
+        search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+        "i",
+      );
+
+      const users = await User.find({
+        $or: [
+          { fullName: regex },
+          { email: regex },
+          { mobile: regex },
+        ],
+      }).select("_id");
+
+      query.userId = {
+        $in: users.map((user) => user._id),
+      };
+    }
+
+    // Pagination
+    const { page, limit, skip } = getPagination(req);
+
+    // Fetch Registrations
+    const [registrations, total] = await Promise.all([
+      ConferenceRegistration.find(query)
+        .select(
+          "userId registrationNumber conferenceType registrationStatus paymentStatus createdAt",
+        )
+        .populate("userId", "fullName email mobile")
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit),
+
+      ConferenceRegistration.countDocuments(query),
+    ]);
+
+    // Format Response
+    const registeredUsers = registrations
+      .filter((registration) => registration.userId)
+      .map((registration) => ({
+        userId: registration.userId._id,
+        fullName: registration.userId.fullName,
+        email: registration.userId.email,
+        mobile: registration.userId.mobile,
+
+        registrationNumber: registration.registrationNumber,
+        conferenceType: registration.conferenceType,
+
+        registrationStatus: registration.registrationStatus,
+        paymentStatus: registration.paymentStatus,
+
+        registeredAt: registration.createdAt,
+      }));
+
+    return successResponse(res, {
+      message: "Conference registered users fetched successfully.",
+      data: registeredUsers,
+      pagination: buildPaginationMeta(total, page, limit),
+    });
+  },
+);
+
+
+
+//==================================================
+// Admin: Get All Users Registered For Conference
+// Without Pagination
+// GET /api/conference-registrations/conference/:conferenceId/users/all
+//==================================================
+
+export const getAllConferenceRegisteredUsers = asyncHandler(
+  async (req, res) => {
+    const { conferenceId } = req.params;
+    const { registrationStatus, search } = req.query;
+
+    // Validate Conference ID
+    if (!validateObjectId(conferenceId)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid conference ID.",
+      });
+    }
+
+    // Check Conference Exists
+    const conference = await Conference.findById(conferenceId)
+      .select("_id conferenceName");
+
+    if (!conference) {
+      return errorResponse(res, {
+        statusCode: 404,
+        message: "Conference not found.",
+      });
+    }
+
+    // Validate Registration Status
+    const validStatuses = [
+      "PendingPayment",
+      "Confirmed",
+      "PaymentFailed",
+      "Cancelled",
+    ];
+
+    if (
+      registrationStatus &&
+      !validStatuses.includes(registrationStatus)
+    ) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid registration status.",
+      });
+    }
+
+    // Build Registration Query
+    const query = {
+      conferenceId,
+    };
+
+    if (registrationStatus) {
+      query.registrationStatus = registrationStatus;
+    }
+
+    // Search User By Name, Email or Mobile
+    const searchText =
+      typeof search === "string" ? search.trim() : "";
+
+    if (searchText) {
+      const regex = new RegExp(
+        searchText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+        "i",
+      );
+
+      const users = await User.find({
+        $or: [
+          { fullName: regex },
+          { email: regex },
+          { mobile: regex },
+        ],
+      }).select("_id");
+
+      query.userId = {
+        $in: users.map((user) => user._id),
+      };
+    }
+
+    // Fetch All Registered Users Without Pagination
+    const registrations = await ConferenceRegistration.find(query)
+      .select(
+        "userId registrationNumber conferenceType registrationStatus paymentStatus createdAt",
+      )
+      .populate("userId", "fullName email mobile")
+      .sort({ createdAt: -1 });
+
+    // Format Response
+    const registeredUsers = registrations
+      .filter((registration) => registration.userId)
+      .map((registration) => ({
+        userId: registration.userId._id,
+        fullName: registration.userId.fullName,
+        email: registration.userId.email,
+        mobile: registration.userId.mobile,
+        registrationNumber: registration.registrationNumber,
+        conferenceType: registration.conferenceType,
+        registrationStatus: registration.registrationStatus,
+        paymentStatus: registration.paymentStatus,
+        registeredAt: registration.createdAt,
+      }));
+
+    return successResponse(res, {
+      message: "Conference registered users fetched successfully.",
+      data: registeredUsers,
+    });
+  },
+);
+
+
 //==================================================
 // Admin: Get Registration By ID
 // GET /api/conference-registrations/:registrationId

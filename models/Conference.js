@@ -11,6 +11,14 @@ const ConferenceSchema = new mongoose.Schema(
       maxlength: [150, "Conference name cannot exceed 150 characters."],
     },
 
+    // Public URL identifier.
+    // Optional initially to support existing documents during migration.
+    slug: {
+      type: String,
+      lowercase: true,
+      trim: true,
+    },
+
     specialityId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Speciality",
@@ -105,13 +113,30 @@ const ConferenceSchema = new mongoose.Schema(
     timestamps: true,
     toJSON: { virtuals: true },
     toObject: { virtuals: true },
-  }
+  },
 );
 
+//==================================================
 // Indexes
+//==================================================
+
+// Conference creation date.
 ConferenceSchema.index({ createdAt: -1 });
 
+// Unique public slug.
+// Sparse allows existing documents without a slug during migration.
+ConferenceSchema.index(
+  { slug: 1 },
+  {
+    unique: true,
+    sparse: true,
+  },
+);
+
+//==================================================
 // Dynamic Conference Status
+//==================================================
+
 ConferenceSchema.virtual("dynamicStatus").get(function () {
   if (!this.startDateTime || !this.endDateTime) {
     return null;
@@ -130,7 +155,10 @@ ConferenceSchema.virtual("dynamicStatus").get(function () {
   return "Live";
 });
 
+//==================================================
 // JSON Transform
+//==================================================
+
 ConferenceSchema.set("toJSON", {
   virtuals: true,
 
@@ -140,7 +168,10 @@ ConferenceSchema.set("toJSON", {
   },
 });
 
+//==================================================
 // Export
+//==================================================
+
 const Conference =
   mongoose.models.Conference ||
   mongoose.model("Conference", ConferenceSchema);

@@ -924,6 +924,13 @@ export const schemas = {
         type: "string",
         example: "672a12345678901234567890",
       },
+
+      slug: {
+        type: "string",
+        example: "medtalk-annual-conference-2026",
+        description: "Unique public URL identifier for the conference.",
+      },
+
       conferenceName: {
         type: "string",
         example: "Annual Medical Conference 2026",
@@ -1272,6 +1279,214 @@ export const schemas = {
       updatedAt: {
         type: "string",
         format: "date-time",
+      },
+    },
+  },
+
+  //==================================================
+  // Registered Conference Details Response
+  //==================================================
+
+  RegisteredConferenceRegistrationSummary: {
+    type: "object",
+    properties: {
+      registrationNumber: {
+        type: "string",
+        example: "MT-1765000000000-A1B2C3",
+      },
+      conferenceType: {
+        type: "string",
+        enum: ["Paid", "Free", "Restricted"],
+        example: "Paid",
+      },
+      registrationStatus: {
+        type: "string",
+        enum: ["PendingPayment", "Confirmed", "PaymentFailed", "Cancelled"],
+        example: "Confirmed",
+      },
+      paymentStatus: {
+        type: "string",
+        enum: ["NotRequired", "Pending", "Success", "Failed"],
+        example: "Success",
+      },
+      amount: {
+        type: "number",
+        example: 1500,
+      },
+      currency: {
+        type: "string",
+        example: "INR",
+      },
+      confirmedAt: {
+        type: "string",
+        format: "date-time",
+        nullable: true,
+      },
+      registeredAt: {
+        type: "string",
+        format: "date-time",
+      },
+    },
+  },
+
+  RegisteredConferenceDetailsResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+        example: "Registered conference details fetched successfully.",
+      },
+      data: {
+        type: "object",
+        properties: {
+          conference: {
+            $ref: "#/components/schemas/Conference",
+          },
+          registration: {
+            $ref: "#/components/schemas/RegisteredConferenceRegistrationSummary",
+          },
+          halls: {
+            type: "array",
+            description:
+              "All halls belonging to this conference, including Active and Inactive halls.",
+            items: {
+              $ref: "#/components/schemas/Hall",
+            },
+          },
+        },
+      },
+    },
+  },
+
+  //==================================================
+  // Conference Registered Users Response Schemas
+  //==================================================
+
+  ConferenceRegisteredUser: {
+    type: "object",
+    properties: {
+      userId: {
+        type: "string",
+        example: "672e12345678901234567890",
+      },
+      fullName: {
+        type: "string",
+        example: "Rahul Sharma",
+      },
+      email: {
+        type: "string",
+        format: "email",
+        example: "rahul@example.com",
+      },
+      mobile: {
+        type: "string",
+        nullable: true,
+        example: "9876543210",
+      },
+      registrationNumber: {
+        type: "string",
+        example: "MT-1765000000000-A1B2C3",
+      },
+      conferenceType: {
+        type: "string",
+        enum: ["Paid", "Free", "Restricted"],
+        example: "Paid",
+      },
+      registrationStatus: {
+        type: "string",
+        enum: ["PendingPayment", "Confirmed", "PaymentFailed", "Cancelled"],
+        example: "Confirmed",
+      },
+      paymentStatus: {
+        type: "string",
+        enum: ["NotRequired", "Pending", "Success", "Failed"],
+        example: "Success",
+      },
+      registeredAt: {
+        type: "string",
+        format: "date-time",
+        example: "2026-12-21T10:00:00.000Z",
+      },
+    },
+  },
+
+  ConferenceRegisteredUsersListResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+        example: "Conference registered users fetched successfully.",
+      },
+      data: {
+        type: "array",
+        items: {
+          $ref: "#/components/schemas/ConferenceRegisteredUser",
+        },
+      },
+    },
+  },
+
+  ConferenceRegisteredUsersPaginatedResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+        example: "Conference registered users fetched successfully.",
+      },
+      data: {
+        type: "array",
+        items: {
+          $ref: "#/components/schemas/ConferenceRegisteredUser",
+        },
+      },
+      pagination: {
+        type: "object",
+        properties: {
+          page: {
+            type: "integer",
+            example: 1,
+          },
+          limit: {
+            type: "integer",
+            example: 10,
+          },
+          total: {
+            type: "integer",
+            example: 25,
+          },
+          totalPages: {
+            type: "integer",
+            example: 3,
+          },
+          from: {
+            type: "integer",
+            example: 1,
+          },
+          to: {
+            type: "integer",
+            example: 10,
+          },
+          hasPreviousPage: {
+            type: "boolean",
+            example: false,
+          },
+          hasNextPage: {
+            type: "boolean",
+            example: true,
+          },
+        },
       },
     },
   },

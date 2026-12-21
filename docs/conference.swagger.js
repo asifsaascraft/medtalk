@@ -9,6 +9,17 @@ const idParameter = {
   description: "Conference MongoDB ObjectId.",
 };
 
+const slugParameter = {
+  in: "path",
+  name: "slug",
+  required: true,
+  schema: {
+    type: "string",
+    example: "medtalk-annual-conference-2026",
+  },
+  description: "Unique, URL-friendly conference slug.",
+};
+
 const paginationParameters = [
   {
     in: "query",
@@ -203,6 +214,108 @@ const conferencePaths = {
     },
   },
 
+
+  //==================================================
+  // ADMIN: GET / UPDATE / DELETE BY SLUG
+  //==================================================
+
+  "/conferences/slug/{slug}": {
+    get: {
+      tags: ["Conference"],
+      summary: "Get Conference By Slug",
+      description:
+        "Admin-only endpoint. Fetch a conference using its unique public slug.",
+      security: [{ bearerAuth: [] }],
+      parameters: [slugParameter],
+      responses: {
+        200: jsonResponse("Conference fetched successfully."),
+        400: jsonResponse(
+          "Invalid conference slug.",
+          "AuthErrorResponse",
+        ),
+        401: jsonResponse(
+          "Authentication required.",
+          "AuthErrorResponse",
+        ),
+        403: jsonResponse(
+          "Admin access required.",
+          "AuthErrorResponse",
+        ),
+        404: jsonResponse(
+          "Conference not found.",
+          "AuthErrorResponse",
+        ),
+      },
+    },
+
+    put: {
+      tags: ["Conference"],
+      summary: "Update Conference By Slug",
+      description:
+        "Admin-only endpoint. Update conference details using its unique slug. The existing slug remains unchanged when the conference name is updated.",
+      security: [{ bearerAuth: [] }],
+      parameters: [slugParameter],
+      requestBody: {
+        required: true,
+        content: {
+          "multipart/form-data": {
+            schema: {
+              $ref: "#/components/schemas/ConferenceUpdateRequest",
+            },
+          },
+        },
+      },
+      responses: {
+        200: jsonResponse("Conference updated successfully."),
+        400: jsonResponse(
+          "Invalid conference slug or fields.",
+          "AuthErrorResponse",
+        ),
+        401: jsonResponse(
+          "Authentication required.",
+          "AuthErrorResponse",
+        ),
+        403: jsonResponse(
+          "Admin access required.",
+          "AuthErrorResponse",
+        ),
+        404: jsonResponse(
+          "Conference not found.",
+          "AuthErrorResponse",
+        ),
+      },
+    },
+
+    delete: {
+      tags: ["Conference"],
+      summary: "Delete Conference By Slug",
+      description:
+        "Admin-only endpoint. Delete a conference and its associated S3 files using its unique slug.",
+      security: [{ bearerAuth: [] }],
+      parameters: [slugParameter],
+      responses: {
+        200: jsonResponse("Conference deleted successfully."),
+        400: jsonResponse(
+          "Invalid conference slug.",
+          "AuthErrorResponse",
+        ),
+        401: jsonResponse(
+          "Authentication required.",
+          "AuthErrorResponse",
+        ),
+        403: jsonResponse(
+          "Admin access required.",
+          "AuthErrorResponse",
+        ),
+        404: jsonResponse(
+          "Conference not found.",
+          "AuthErrorResponse",
+        ),
+      },
+    },
+  },
+
+
   //==================================================
   // ADMIN: GET / UPDATE / DELETE BY ID
   //==================================================
@@ -271,6 +384,91 @@ const conferencePaths = {
       },
     },
   },
+
+  //==================================================
+  // USER: GET REGISTERED CONFERENCE DETAILS WITH HALLS
+  //==================================================
+
+  "/conferences/{id}/registered-details": {
+    get: {
+      tags: ["Conference"],
+      summary: "Get Registered Conference Details With Halls",
+      description:
+        "Authenticated user endpoint. Returns complete conference details, the authenticated user's confirmed registration details, and all halls belonging to the conference, including Active and Inactive halls. Stream links are available only to users with confirmed registrations.",
+      security: [{ bearerAuth: [] }],
+      parameters: [
+        {
+          in: "path",
+          name: "id",
+          required: true,
+          description: "MongoDB ObjectId of the conference.",
+          schema: {
+            type: "string",
+            example: "672a12345678901234567890",
+          },
+        },
+      ],
+      responses: {
+        200: {
+          description:
+            "Registered conference details and all halls fetched successfully.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/RegisteredConferenceDetailsResponse",
+              },
+            },
+          },
+        },
+        400: jsonResponse("Invalid conference ID.", "AuthErrorResponse"),
+        401: jsonResponse("Authentication required.", "AuthErrorResponse"),
+        403: jsonResponse(
+          "A confirmed registration is required to access this conference.",
+          "AuthErrorResponse",
+        ),
+        404: jsonResponse("Conference not found.", "AuthErrorResponse"),
+        500: jsonResponse("Internal server error.", "AuthErrorResponse"),
+      },
+    },
+  },
+
+  //==================================================
+  // USER: REGISTERED CONFERENCE DETAILS BY SLUG
+  //==================================================
+
+  "/conferences/slug/{slug}/registered-details": {
+    get: {
+      tags: ["Conference"],
+      summary: "Get Registered Conference Details By Slug",
+      description:
+        "Authenticated user endpoint. Returns conference details, the authenticated user's confirmed registration and all conference halls using the conference slug.",
+      security: [{ bearerAuth: [] }],
+      parameters: [slugParameter],
+      responses: {
+        200: jsonResponse(
+          "Registered conference details fetched successfully.",
+          "RegisteredConferenceDetailsResponse",
+        ),
+        400: jsonResponse(
+          "Invalid conference slug.",
+          "AuthErrorResponse",
+        ),
+        401: jsonResponse(
+          "Authentication required.",
+          "AuthErrorResponse",
+        ),
+        403: jsonResponse(
+          "A confirmed registration is required to access this conference.",
+          "AuthErrorResponse",
+        ),
+        404: jsonResponse(
+          "Conference not found.",
+          "AuthErrorResponse",
+        ),
+      },
+    },
+  },
+
 
   //==================================================
   // PUBLIC: ACTIVE CONFERENCES
@@ -384,62 +582,84 @@ const conferencePaths = {
     },
   },
   "/conferences/public/{id}": {
-  get: {
-    tags: ["Conference"],
+    get: {
+      tags: ["Conference"],
 
-    summary:
-      "Get Active Conference Details",
+      summary: "Get Active Conference Details",
 
-    description:
-      "Public API. Fetch a single active conference with complete details including speciality, conference images, brochure URLs and dynamic status.",
+      description:
+        "Public API. Fetch a single active conference with complete details including speciality, conference images, brochure URLs and dynamic status.",
 
-    security: [],
+      security: [],
 
-    parameters: [
-      {
-        in: "path",
-        name: "id",
-        required: true,
-        schema: {
-          type: "string",
-          example:
-            "672a12345678901234567890",
+      parameters: [
+        {
+          in: "path",
+          name: "id",
+          required: true,
+          schema: {
+            type: "string",
+            example: "672a12345678901234567890",
+          },
+          description: "Conference MongoDB ObjectId.",
         },
-        description:
-          "Conference MongoDB ObjectId.",
-      },
-    ],
+      ],
 
-    responses: {
-      200: {
-        description:
-          "Conference details fetched successfully.",
-        content: {
-          "application/json": {
-            schema: {
-              $ref: "#/components/schemas/ConferenceSuccessResponse",
+      responses: {
+        200: {
+          description: "Conference details fetched successfully.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/ConferenceSuccessResponse",
+              },
             },
           },
         },
+
+        400: jsonResponse("Invalid conference ID.", "AuthErrorResponse"),
+
+        404: jsonResponse("Conference not found.", "AuthErrorResponse"),
+
+        500: jsonResponse("Internal server error.", "AuthErrorResponse"),
       },
-
-      400: jsonResponse(
-        "Invalid conference ID.",
-        "AuthErrorResponse",
-      ),
-
-      404: jsonResponse(
-        "Conference not found.",
-        "AuthErrorResponse",
-      ),
-
-      500: jsonResponse(
-        "Internal server error.",
-        "AuthErrorResponse",
-      ),
     },
   },
-},
+
+
+  //==================================================
+  // PUBLIC: GET ACTIVE CONFERENCE BY SLUG
+  //==================================================
+
+  "/conferences/public/slug/{slug}": {
+    get: {
+      tags: ["Conference"],
+      summary: "Get Active Conference By Slug",
+      description:
+        "Public API. Fetch an active conference using its unique public slug.",
+      security: [],
+      parameters: [slugParameter],
+      responses: {
+        200: jsonResponse(
+          "Conference details fetched successfully.",
+          "ConferenceSuccessResponse",
+        ),
+        400: jsonResponse(
+          "Invalid conference slug.",
+          "AuthErrorResponse",
+        ),
+        404: jsonResponse(
+          "Conference not found.",
+          "AuthErrorResponse",
+        ),
+        500: jsonResponse(
+          "Internal server error.",
+          "AuthErrorResponse",
+        ),
+      },
+    },
+  },
+
 };
 
 export default conferencePaths;
