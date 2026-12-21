@@ -179,12 +179,11 @@ const slugify = (value) => {
 
 // Automatically generate slug from registrationNumber.
 // Existing slug is preserved when the document is updated.
-ConferenceRegistrationSchema.pre("validate", function (next) {
+
+ConferenceRegistrationSchema.pre("validate", function () {
   if (!this.slug && this.registrationNumber) {
     this.slug = slugify(this.registrationNumber);
   }
-
-  next();
 });
 
 ConferenceRegistrationSchema.set("toJSON", {
