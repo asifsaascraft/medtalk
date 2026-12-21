@@ -25,6 +25,12 @@ router.post(
   verifyPayment,
 );
 
+// Get payment details using registration slug.
+router.get(
+  "/slug/:slug",
+  getPaymentDetails,
+);
+
 // Get payment details.
 // Admin can access all registrations.
 // Users can access only their own registration.

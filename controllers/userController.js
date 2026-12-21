@@ -31,7 +31,7 @@ import {
 //==================================================
 
 const USER_SELECT_FIELDS =
-  "fullName email mobile affiliation specialityId profileImage role status createdAt updatedAt";
+  "fullName slug email mobile affiliation specialityId profileImage role status createdAt updatedAt";
 
 const USER_SEARCH_FIELDS = [
   "fullName",
@@ -71,6 +71,17 @@ const isValidEmail = (email) => {
   return (
     typeof email === "string" &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  );
+};
+
+//==================================================
+// Helper: Validate Slug
+//==================================================
+
+const isValidSlug = (slug) => {
+  return (
+    typeof slug === "string" &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
   );
 };
 
@@ -177,25 +188,98 @@ export const getUsersAdmin = asyncHandler(async (req, res) => {
 });
 
 //==================================================
+// GET USER BY SLUG
+// GET /api/users/slug/:slug
+//==================================================
+
+export const getUserBySlug = asyncHandler(async (req, res) => {
+  const { slug } = req.params;
+
+  if (!isValidSlug(slug)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid user slug.",
+    });
+  }
+
+  const normalizedSlug = slug.trim().toLowerCase();
+
+  const cacheKey = `user:slug:${normalizedSlug}`;
+
+  const cachedData = await getCache(cacheKey);
+
+  if (cachedData) {
+    return successResponse(res, {
+      message: "User fetched successfully.",
+      data: cachedData,
+    });
+  }
+
+  const user = await User.findOne({
+    slug: normalizedSlug,
+    role: "user",
+  })
+    .select(USER_SELECT_FIELDS)
+    .populate("specialityId", "specialityName");
+
+  if (!user) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "User not found.",
+    });
+  }
+
+  await setCache(cacheKey, user, 300);
+
+  return successResponse(res, {
+    message: "User fetched successfully.",
+    data: user,
+  });
+});
+
+//==================================================
 // 3. UPDATE USER PROFILE
 // PATCH /api/users/:id
 //==================================================
 
 export const updateUserProfile = asyncHandler(
   async (req, res) => {
-    const { id } = req.params;
+    const { id, slug } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return errorResponse(res, {
-        statusCode: 400,
-        message: "Invalid user ID.",
-      });
-    }
+let userQuery;
 
-    const user = await User.findOne({
-      _id: id,
-      role: "user",
+if (id !== undefined) {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid user ID.",
     });
+  }
+
+  userQuery = {
+    _id: id,
+    role: "user",
+  };
+} else if (slug !== undefined) {
+  if (!isValidSlug(slug)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid user slug.",
+    });
+  }
+
+  userQuery = {
+    slug: slug.trim().toLowerCase(),
+    role: "user",
+  };
+} else {
+  return errorResponse(res, {
+    statusCode: 400,
+    message: "User identifier is required.",
+  });
+}
+
+const user = await User.findOne(userQuery);
 
     if (!user) {
       return errorResponse(res, {
@@ -360,7 +444,7 @@ export const updateUserProfile = asyncHandler(
 
     if (duplicateConditions.length > 0) {
       const existingUser = await User.findOne({
-        _id: { $ne: id },
+        _id: { $ne: user._id },
         role: "user",
         $or: duplicateConditions,
       });

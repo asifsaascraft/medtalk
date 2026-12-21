@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const SpecialitySchema = new mongoose.Schema(
@@ -9,12 +10,27 @@ const SpecialitySchema = new mongoose.Schema(
       unique: true,
       maxlength: 200,
     },
+
+    slug: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: undefined,
+    },
   },
   {
     timestamps: true,
   },
 );
 
+// Unique slug index.
+SpecialitySchema.index(
+  { slug: 1 },
+  {
+    unique: true,
+    sparse: true,
+  },
+);
 
 // JSON Transform
 SpecialitySchema.set("toJSON", {

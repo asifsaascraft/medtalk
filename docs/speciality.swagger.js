@@ -158,6 +158,143 @@ const specialityPaths = {
     },
   },
 
+
+  //==================================================
+  // Get / Update / Delete By Slug
+  //==================================================
+
+  "/specialities/slug/{slug}": {
+    get: {
+      tags: ["Speciality"],
+      summary: "Get Speciality By Slug",
+      description:
+        "Admin-only endpoint. Fetch a speciality using its unique slug.",
+      security: [{ bearerAuth: [] }],
+      parameters: [
+        {
+          in: "path",
+          name: "slug",
+          required: true,
+          schema: {
+            type: "string",
+            example: "cardiology",
+          },
+          description: "Unique URL-friendly speciality slug.",
+        },
+      ],
+      responses: {
+        200: {
+          description: "Speciality fetched successfully.",
+        },
+        400: {
+          description: "Invalid speciality slug.",
+        },
+        401: {
+          description: "Authentication required.",
+        },
+        403: {
+          description: "Admin access required.",
+        },
+        404: {
+          description: "Speciality not found.",
+        },
+      },
+    },
+
+    put: {
+      tags: ["Speciality"],
+      summary: "Update Speciality By Slug",
+      description:
+        "Admin-only endpoint. Update a speciality using its unique slug. The existing slug remains unchanged when the speciality name is updated.",
+      security: [{ bearerAuth: [] }],
+      parameters: [
+        {
+          in: "path",
+          name: "slug",
+          required: true,
+          schema: {
+            type: "string",
+            example: "cardiology",
+          },
+          description: "Unique URL-friendly speciality slug.",
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              $ref: "#/components/schemas/UpdateSpecialityRequest",
+            },
+            example: updateSpecialityExample,
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: "Speciality updated successfully.",
+        },
+        400: {
+          description: "Invalid speciality slug or speciality name.",
+        },
+        401: {
+          description: "Authentication required.",
+        },
+        403: {
+          description: "Admin access required.",
+        },
+        404: {
+          description: "Speciality not found.",
+        },
+        409: {
+          description: "Speciality already exists.",
+        },
+      },
+    },
+
+    delete: {
+      tags: ["Speciality"],
+      summary: "Delete Speciality By Slug",
+      description:
+        "Admin-only endpoint. Delete a speciality using its unique slug. Deletion is prevented if users are registered under the speciality.",
+      security: [{ bearerAuth: [] }],
+      parameters: [
+        {
+          in: "path",
+          name: "slug",
+          required: true,
+          schema: {
+            type: "string",
+            example: "cardiology",
+          },
+          description: "Unique URL-friendly speciality slug.",
+        },
+      ],
+      responses: {
+        200: {
+          description: "Speciality deleted successfully.",
+        },
+        400: {
+          description: "Invalid speciality slug.",
+        },
+        401: {
+          description: "Authentication required.",
+        },
+        403: {
+          description: "Admin access required.",
+        },
+        404: {
+          description: "Speciality not found.",
+        },
+        409: {
+          description:
+            "Cannot delete speciality because registered users exist.",
+        },
+      },
+    },
+  },
+
+
   //==============================
   // Get / Update / Delete By ID
   //==============================

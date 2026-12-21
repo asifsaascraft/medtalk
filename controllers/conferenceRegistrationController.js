@@ -11,9 +11,7 @@ import { successResponse, errorResponse } from "../utils/response.js";
 
 import { getPagination, buildPaginationMeta } from "../utils/pagination.js";
 
-import {
-  deleteCacheByPattern,
-} from "../utils/redisCache.js";
+import { deleteCacheByPattern } from "../utils/redisCache.js";
 
 //==================================================
 // Helpers
@@ -46,6 +44,38 @@ const populateRegistration = (query) => {
 
 const validateObjectId = (id) => {
   return mongoose.Types.ObjectId.isValid(id);
+};
+
+const isValidSlug = (slug) => {
+  return (
+    typeof slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug.trim())
+  );
+};
+
+const getRegistrationLookup = ({ registrationId, slug }) => {
+  if (slug !== undefined) {
+    const normalizedSlug = slug.trim().toLowerCase();
+
+    if (!isValidSlug(normalizedSlug)) {
+      return {
+        error: "Invalid registration slug.",
+      };
+    }
+
+    return {
+      query: { slug: normalizedSlug },
+    };
+  }
+
+  if (!registrationId || !validateObjectId(registrationId)) {
+    return {
+      error: "Invalid registration ID.",
+    };
+  }
+
+  return {
+    query: { _id: registrationId },
+  };
 };
 
 const findActiveConference = async (conferenceId) => {
@@ -378,18 +408,18 @@ export const getMyRegistrations = asyncHandler(async (req, res) => {
 //==================================================
 
 export const getMyRegistrationById = asyncHandler(async (req, res) => {
-  const { registrationId } = req.params;
+  const lookup = getRegistrationLookup(req.params);
 
-  if (!validateObjectId(registrationId)) {
+  if (lookup.error) {
     return errorResponse(res, {
       statusCode: 400,
-      message: "Invalid registration ID.",
+      message: lookup.error,
     });
   }
 
   const registration = await populateRegistration(
     ConferenceRegistration.findOne({
-      _id: registrationId,
+      ...lookup.query,
       userId: req.user._id,
     }),
   );
@@ -525,131 +555,116 @@ export const getAllRegistrations = asyncHandler(async (req, res) => {
   });
 });
 
-
 //==================================================
 // Admin: Get All Users Registered For Conference
 // GET /api/conference-registrations/conference/:conferenceId/users
 //==================================================
 
-export const getConferenceRegisteredUsers = asyncHandler(
-  async (req, res) => {
-    const { conferenceId } = req.params;
+export const getConferenceRegisteredUsers = asyncHandler(async (req, res) => {
+  const { conferenceId } = req.params;
 
-    const {
-      registrationStatus,
-      search,
-    } = req.query;
+  const { registrationStatus, search } = req.query;
 
-    // Validate Conference ID
-    if (!validateObjectId(conferenceId)) {
-      return errorResponse(res, {
-        statusCode: 400,
-        message: "Invalid conference ID.",
-      });
-    }
-
-    // Check Conference Exists
-    const conference = await Conference.findById(conferenceId)
-      .select("_id conferenceName");
-
-    if (!conference) {
-      return errorResponse(res, {
-        statusCode: 404,
-        message: "Conference not found.",
-      });
-    }
-
-    // Validate Registration Status
-    const validStatuses = [
-      "PendingPayment",
-      "Confirmed",
-      "PaymentFailed",
-      "Cancelled",
-    ];
-
-    if (
-      registrationStatus &&
-      !validStatuses.includes(registrationStatus)
-    ) {
-      return errorResponse(res, {
-        statusCode: 400,
-        message: "Invalid registration status.",
-      });
-    }
-
-    // Build Registration Query
-    const query = {
-      conferenceId,
-    };
-
-    if (registrationStatus) {
-      query.registrationStatus = registrationStatus;
-    }
-
-    // Search User By Name, Email or Mobile
-    if (search?.trim()) {
-      const regex = new RegExp(
-        search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-        "i",
-      );
-
-      const users = await User.find({
-        $or: [
-          { fullName: regex },
-          { email: regex },
-          { mobile: regex },
-        ],
-      }).select("_id");
-
-      query.userId = {
-        $in: users.map((user) => user._id),
-      };
-    }
-
-    // Pagination
-    const { page, limit, skip } = getPagination(req);
-
-    // Fetch Registrations
-    const [registrations, total] = await Promise.all([
-      ConferenceRegistration.find(query)
-        .select(
-          "userId registrationNumber conferenceType registrationStatus paymentStatus createdAt",
-        )
-        .populate("userId", "fullName email mobile")
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit),
-
-      ConferenceRegistration.countDocuments(query),
-    ]);
-
-    // Format Response
-    const registeredUsers = registrations
-      .filter((registration) => registration.userId)
-      .map((registration) => ({
-        userId: registration.userId._id,
-        fullName: registration.userId.fullName,
-        email: registration.userId.email,
-        mobile: registration.userId.mobile,
-
-        registrationNumber: registration.registrationNumber,
-        conferenceType: registration.conferenceType,
-
-        registrationStatus: registration.registrationStatus,
-        paymentStatus: registration.paymentStatus,
-
-        registeredAt: registration.createdAt,
-      }));
-
-    return successResponse(res, {
-      message: "Conference registered users fetched successfully.",
-      data: registeredUsers,
-      pagination: buildPaginationMeta(total, page, limit),
+  // Validate Conference ID
+  if (!validateObjectId(conferenceId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid conference ID.",
     });
-  },
-);
+  }
 
+  // Check Conference Exists
+  const conference =
+    await Conference.findById(conferenceId).select("_id conferenceName");
 
+  if (!conference) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Conference not found.",
+    });
+  }
+
+  // Validate Registration Status
+  const validStatuses = [
+    "PendingPayment",
+    "Confirmed",
+    "PaymentFailed",
+    "Cancelled",
+  ];
+
+  if (registrationStatus && !validStatuses.includes(registrationStatus)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid registration status.",
+    });
+  }
+
+  // Build Registration Query
+  const query = {
+    conferenceId,
+  };
+
+  if (registrationStatus) {
+    query.registrationStatus = registrationStatus;
+  }
+
+  // Search User By Name, Email or Mobile
+  if (search?.trim()) {
+    const regex = new RegExp(
+      search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      "i",
+    );
+
+    const users = await User.find({
+      $or: [{ fullName: regex }, { email: regex }, { mobile: regex }],
+    }).select("_id");
+
+    query.userId = {
+      $in: users.map((user) => user._id),
+    };
+  }
+
+  // Pagination
+  const { page, limit, skip } = getPagination(req);
+
+  // Fetch Registrations
+  const [registrations, total] = await Promise.all([
+    ConferenceRegistration.find(query)
+      .select(
+        "userId registrationNumber conferenceType registrationStatus paymentStatus createdAt",
+      )
+      .populate("userId", "fullName email mobile")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+
+    ConferenceRegistration.countDocuments(query),
+  ]);
+
+  // Format Response
+  const registeredUsers = registrations
+    .filter((registration) => registration.userId)
+    .map((registration) => ({
+      userId: registration.userId._id,
+      fullName: registration.userId.fullName,
+      email: registration.userId.email,
+      mobile: registration.userId.mobile,
+
+      registrationNumber: registration.registrationNumber,
+      conferenceType: registration.conferenceType,
+
+      registrationStatus: registration.registrationStatus,
+      paymentStatus: registration.paymentStatus,
+
+      registeredAt: registration.createdAt,
+    }));
+
+  return successResponse(res, {
+    message: "Conference registered users fetched successfully.",
+    data: registeredUsers,
+    pagination: buildPaginationMeta(total, page, limit),
+  });
+});
 
 //==================================================
 // Admin: Get All Users Registered For Conference
@@ -671,8 +686,8 @@ export const getAllConferenceRegisteredUsers = asyncHandler(
     }
 
     // Check Conference Exists
-    const conference = await Conference.findById(conferenceId)
-      .select("_id conferenceName");
+    const conference =
+      await Conference.findById(conferenceId).select("_id conferenceName");
 
     if (!conference) {
       return errorResponse(res, {
@@ -689,10 +704,7 @@ export const getAllConferenceRegisteredUsers = asyncHandler(
       "Cancelled",
     ];
 
-    if (
-      registrationStatus &&
-      !validStatuses.includes(registrationStatus)
-    ) {
+    if (registrationStatus && !validStatuses.includes(registrationStatus)) {
       return errorResponse(res, {
         statusCode: 400,
         message: "Invalid registration status.",
@@ -709,8 +721,7 @@ export const getAllConferenceRegisteredUsers = asyncHandler(
     }
 
     // Search User By Name, Email or Mobile
-    const searchText =
-      typeof search === "string" ? search.trim() : "";
+    const searchText = typeof search === "string" ? search.trim() : "";
 
     if (searchText) {
       const regex = new RegExp(
@@ -719,11 +730,7 @@ export const getAllConferenceRegisteredUsers = asyncHandler(
       );
 
       const users = await User.find({
-        $or: [
-          { fullName: regex },
-          { email: regex },
-          { mobile: regex },
-        ],
+        $or: [{ fullName: regex }, { email: regex }, { mobile: regex }],
       }).select("_id");
 
       query.userId = {
@@ -761,24 +768,23 @@ export const getAllConferenceRegisteredUsers = asyncHandler(
   },
 );
 
-
 //==================================================
 // Admin: Get Registration By ID
 // GET /api/conference-registrations/:registrationId
 //==================================================
 
 export const getRegistrationById = asyncHandler(async (req, res) => {
-  const { registrationId } = req.params;
+  const lookup = getRegistrationLookup(req.params);
 
-  if (!validateObjectId(registrationId)) {
+  if (lookup.error) {
     return errorResponse(res, {
       statusCode: 400,
-      message: "Invalid registration ID.",
+      message: lookup.error,
     });
   }
 
   const registration = await populateRegistration(
-    ConferenceRegistration.findById(registrationId),
+    ConferenceRegistration.findOne(lookup.query),
   );
 
   if (!registration) {
@@ -800,13 +806,14 @@ export const getRegistrationById = asyncHandler(async (req, res) => {
 //==================================================
 
 export const updateRegistrationStatus = asyncHandler(async (req, res) => {
-  const { registrationId } = req.params;
   const { registrationStatus, adminRemarks } = req.body || {};
 
-  if (!validateObjectId(registrationId)) {
+  const lookup = getRegistrationLookup(req.params);
+
+  if (lookup.error) {
     return errorResponse(res, {
       statusCode: 400,
-      message: "Invalid registration ID.",
+      message: lookup.error,
     });
   }
 
@@ -817,7 +824,7 @@ export const updateRegistrationStatus = asyncHandler(async (req, res) => {
     });
   }
 
-  const registration = await ConferenceRegistration.findById(registrationId);
+  const registration = await ConferenceRegistration.findOne(lookup.query);
 
   if (!registration) {
     return errorResponse(res, {

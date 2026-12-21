@@ -1,4 +1,3 @@
-
 import { updateUserProfileExample } from "./examples.js";
 
 //==================================================
@@ -51,22 +50,13 @@ const userPaths = {
       ],
 
       responses: {
-        200: response(
-          "Users fetched successfully.",
-          "UsersListResponse",
-        ),
-        401: response(
-          "Authentication required.",
-          "AuthErrorResponse",
-        ),
+        200: response("Users fetched successfully.", "UsersListResponse"),
+        401: response("Authentication required.", "AuthErrorResponse"),
         403: response(
           "Only admins can access this endpoint.",
           "AuthErrorResponse",
         ),
-        500: response(
-          "Internal server error.",
-          "AuthErrorResponse",
-        ),
+        500: response("Internal server error.", "AuthErrorResponse"),
       },
     },
   },
@@ -117,8 +107,7 @@ const userPaths = {
             type: "string",
             example: "Rahul",
           },
-          description:
-            "Search by full name, email, mobile or affiliation.",
+          description: "Search by full name, email, mobile or affiliation.",
         },
         {
           in: "query",
@@ -168,25 +157,130 @@ const userPaths = {
       ],
 
       responses: {
-        200: response(
-          "Users fetched successfully.",
-          "UsersPaginatedResponse",
-        ),
-        401: response(
-          "Authentication required.",
-          "AuthErrorResponse",
-        ),
+        200: response("Users fetched successfully.", "UsersPaginatedResponse"),
+        401: response("Authentication required.", "AuthErrorResponse"),
         403: response(
           "Only admins can access this endpoint.",
           "AuthErrorResponse",
         ),
-        500: response(
-          "Internal server error.",
-          "AuthErrorResponse",
-        ),
+        500: response("Internal server error.", "AuthErrorResponse"),
       },
     },
   },
+  //==================================================
+  // GET USER BY SLUG
+  //==================================================
+
+  "/users/slug/{slug}": {
+    get: {
+      tags: ["Users"],
+      summary: "Get User by Slug",
+      description:
+        "Fetch a registered user using their unique public slug. Admin access only.",
+
+      security: [
+        {
+          bearerAuth: [],
+        },
+      ],
+
+      parameters: [
+        {
+          in: "path",
+          name: "slug",
+          required: true,
+          schema: {
+            type: "string",
+            example: "rahul-sharma",
+          },
+          description: "Unique user slug.",
+        },
+      ],
+
+      responses: {
+        200: response(
+          "User fetched successfully.",
+          "UserProfileSuccessResponse",
+        ),
+        400: response("Invalid user slug.", "AuthErrorResponse"),
+        401: response("Authentication required.", "AuthErrorResponse"),
+        403: response(
+          "Only admins can access this endpoint.",
+          "AuthErrorResponse",
+        ),
+        404: response("User not found.", "AuthErrorResponse"),
+        500: response("Internal server error.", "AuthErrorResponse"),
+      },
+    },
+  },
+
+  //==================================================
+// UPDATE USER BY SLUG
+//==================================================
+
+"/users/slug/{slug}": {
+  patch: {
+    tags: ["Users"],
+    summary: "Update User by Slug",
+    description:
+      "Update a registered user's profile using their unique slug. Existing slug remains unchanged when the user's name is updated. Admin access only.",
+
+    security: [
+      {
+        bearerAuth: [],
+      },
+    ],
+
+    parameters: [
+      {
+        in: "path",
+        name: "slug",
+        required: true,
+        schema: {
+          type: "string",
+          example: "rahul-sharma",
+        },
+        description: "Unique user slug.",
+      },
+    ],
+
+    requestBody: jsonRequest(
+      "UpdateUserProfileRequest",
+      updateUserProfileExample,
+    ),
+
+    responses: {
+      200: response(
+        "User profile updated successfully.",
+        "UserProfileSuccessResponse",
+      ),
+      400: response(
+        "Invalid user slug or profile fields.",
+        "AuthErrorResponse",
+      ),
+      401: response(
+        "Authentication required.",
+        "AuthErrorResponse",
+      ),
+      403: response(
+        "Only admins can update user profiles.",
+        "AuthErrorResponse",
+      ),
+      404: response(
+        "User or speciality not found.",
+        "AuthErrorResponse",
+      ),
+      409: response(
+        "Email or mobile number is already registered.",
+        "AuthErrorResponse",
+      ),
+      500: response(
+        "Internal server error.",
+        "AuthErrorResponse",
+      ),
+    },
+  },
+},
 
   //==================================================
   // UPDATE USER PROFILE
@@ -231,26 +325,17 @@ const userPaths = {
           "Invalid user ID or profile fields.",
           "AuthErrorResponse",
         ),
-        401: response(
-          "Authentication required.",
-          "AuthErrorResponse",
-        ),
+        401: response("Authentication required.", "AuthErrorResponse"),
         403: response(
           "Only admins can update user profiles.",
           "AuthErrorResponse",
         ),
-        404: response(
-          "User or speciality not found.",
-          "AuthErrorResponse",
-        ),
+        404: response("User or speciality not found.", "AuthErrorResponse"),
         409: response(
           "Email or mobile number is already registered.",
           "AuthErrorResponse",
         ),
-        500: response(
-          "Internal server error.",
-          "AuthErrorResponse",
-        ),
+        500: response("Internal server error.", "AuthErrorResponse"),
       },
     },
   },

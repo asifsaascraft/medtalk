@@ -14,6 +14,11 @@ export const schemas = {
         type: "string",
         example: "Cardiology",
       },
+      slug: {
+        type: "string",
+        example: "cardiology",
+        description: "Unique URL-friendly identifier for the speciality.",
+      },
       usersCount: {
         type: "integer",
         example: 25,
@@ -542,6 +547,11 @@ export const schemas = {
         type: "string",
         example: "Dr. Rahul Sharma",
       },
+      slug: {
+        type: "string",
+        example: "dr-rahul-sharma",
+        description: "Unique URL-friendly identifier for the Faculty.",
+      },
       email: {
         type: "string",
         format: "email",
@@ -733,6 +743,11 @@ export const schemas = {
       fullName: {
         type: "string",
         example: "Rahul Sharma",
+      },
+      slug: {
+        type: "string",
+        example: "rahul-sharma",
+        description: "Unique public URL identifier for the user.",
       },
       email: {
         type: "string",
@@ -1262,6 +1277,12 @@ export const schemas = {
         type: "string",
         example: "Main Auditorium",
       },
+      slug: {
+        type: "string",
+        example: "main-auditorium",
+        description:
+          "Unique URL-friendly identifier for the Hall within its Conference.",
+      },
       streamLink: {
         type: "string",
         format: "uri",
@@ -1545,6 +1566,12 @@ export const schemas = {
         example: "A7F2C9D1",
       },
 
+      slug: {
+        type: "string",
+        example: "a7f2c9d1",
+        description: "Unique URL-friendly identifier for the Coupon.",
+      },
+
       importedAt: {
         type: "string",
         format: "date-time",
@@ -1802,6 +1829,11 @@ export const schemas = {
       _id: {
         type: "string",
         example: "672d12345678901234567890",
+      },
+      slug: {
+        type: "string",
+        example: "mt-1765000000000-a1b2c3",
+        description: "Unique URL identifier for the conference registration.",
       },
       conferenceId: {
         type: "object",
@@ -2154,6 +2186,10 @@ export const schemas = {
             type: "string",
             example: "MT-1765000000000-A1B2C3",
           },
+          slug: {
+            type: "string",
+            example: "mt-1765000000000-a1b2c3",
+          },
           orderId: {
             type: "string",
             example: "MT_1765000000000_a1b2c3d4",
@@ -2241,6 +2277,11 @@ export const schemas = {
           registrationNumber: {
             type: "string",
             example: "MT-1765000000000-A1B2C3",
+          },
+          slug: {
+            type: "string",
+            example: "mt-1765000000000-a1b2c3",
+            description: "Unique slug of the conference registration.",
           },
           conferenceId: {
             type: "string",

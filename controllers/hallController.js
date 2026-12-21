@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 import Hall from "../models/Hall.js";
@@ -6,19 +5,13 @@ import Conference from "../models/Conference.js";
 
 import asyncHandler from "../utils/asyncHandler.js";
 
-import {
-  successResponse,
-  errorResponse,
-} from "../utils/response.js";
+import { successResponse, errorResponse } from "../utils/response.js";
 
 import buildSearchQuery from "../utils/search.js";
 import buildSortQuery from "../utils/sort.js";
 import buildFiltersQuery from "../utils/filters.js";
 
-import {
-  getPagination,
-  buildPaginationMeta,
-} from "../utils/pagination.js";
+import { getPagination, buildPaginationMeta } from "../utils/pagination.js";
 
 import {
   getCache,
@@ -34,22 +27,69 @@ const HALL_SEARCH_FIELDS = ["hallName"];
 
 const HALL_FILTER_FIELDS = ["status"];
 
-const HALL_SORT_FIELDS = [
-  "hallName",
-  "status",
-  "createdAt",
-  "updatedAt",
-];
+const HALL_SORT_FIELDS = ["hallName", "status", "createdAt", "updatedAt"];
 
 const HALL_SELECT_FIELDS =
-  "conferenceId hallName streamLink status createdAt updatedAt";
+  "conferenceId hallName slug streamLink status createdAt updatedAt";
 
 //==================================================
 // Helper: Validate ObjectId
 //==================================================
 
-const isValidObjectId = (id) =>
-  mongoose.Types.ObjectId.isValid(id);
+const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+//==================================================
+// Helper: Generate Hall Slug
+//==================================================
+
+const slugify = (value) => {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+};
+
+const generateUniqueHallSlug = async (
+  hallName,
+  conferenceId,
+  excludeId = null,
+) => {
+  const baseSlug = slugify(hallName);
+
+  if (!baseSlug) {
+    throw new Error("Unable to generate hall slug.");
+  }
+
+  let slug = baseSlug;
+  let counter = 2;
+
+  while (true) {
+    const query = {
+      conferenceId,
+      slug,
+    };
+
+    if (excludeId) {
+      query._id = { $ne: excludeId };
+    }
+
+    const existingHall = await Hall.exists(query);
+
+    if (!existingHall) {
+      return slug;
+    }
+
+    slug = `${baseSlug}-${counter}`;
+    counter += 1;
+  }
+};
+
+const isValidSlug = (slug) => {
+  return typeof slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+};
 
 //==================================================
 // Helper: Validate Conference
@@ -79,15 +119,9 @@ const clearHallCache = async (conferenceId) => {
 //==================================================
 
 const buildHallQuery = (req, extraQuery = {}) => {
-  const searchQuery = buildSearchQuery(
-    req,
-    HALL_SEARCH_FIELDS,
-  );
+  const searchQuery = buildSearchQuery(req, HALL_SEARCH_FIELDS);
 
-  const filtersQuery = buildFiltersQuery(
-    req,
-    HALL_FILTER_FIELDS,
-  );
+  const filtersQuery = buildFiltersQuery(req, HALL_FILTER_FIELDS);
 
   return {
     ...filtersQuery,
@@ -104,7 +138,7 @@ const buildHallQuery = (req, extraQuery = {}) => {
 const populateConference = (query) => {
   return query.populate(
     "conferenceId",
-    "conferenceName startDateTime endDateTime venue"
+    "conferenceName startDateTime endDateTime venue",
   );
 };
 
@@ -116,13 +150,7 @@ const populateConference = (query) => {
 export const createHall = asyncHandler(async (req, res) => {
   const { conferenceId } = req.params;
 
-  const {
-    hallName,
-    streamLink,
-    status,
-  } = req.body || {};
-
-  // Validate Conference ID
+  const { hallName, streamLink, status } = req.body || {};
 
   if (!isValidObjectId(conferenceId)) {
     return errorResponse(res, {
@@ -130,8 +158,6 @@ export const createHall = asyncHandler(async (req, res) => {
       message: "Invalid conference ID.",
     });
   }
-
-  // Validate Conference existence
 
   const conference = await findConference(conferenceId);
 
@@ -142,32 +168,30 @@ export const createHall = asyncHandler(async (req, res) => {
     });
   }
 
-  // Validate required fields
-
-  if (!hallName?.trim() || !streamLink?.trim()) {
+  if (
+    typeof hallName !== "string" ||
+    !hallName.trim() ||
+    typeof streamLink !== "string" ||
+    !streamLink.trim()
+  ) {
     return errorResponse(res, {
       statusCode: 400,
       message: "Hall name and stream link are required.",
     });
   }
 
-  // Validate status
-
-  if (
-    status !== undefined &&
-    !["Active", "Inactive"].includes(status)
-  ) {
+  if (status !== undefined && !["Active", "Inactive"].includes(status)) {
     return errorResponse(res, {
       statusCode: 400,
       message: "Status must be Active or Inactive.",
     });
   }
 
-  // Check duplicate Hall name inside this Conference
+  const trimmedHallName = hallName.trim();
 
   const existingHall = await Hall.findOne({
     conferenceId,
-    hallName: hallName.trim(),
+    hallName: trimmedHallName,
   });
 
   if (existingHall) {
@@ -177,14 +201,29 @@ export const createHall = asyncHandler(async (req, res) => {
     });
   }
 
-  // Create Hall
+  const slug = await generateUniqueHallSlug(trimmedHallName, conferenceId);
 
-  const hall = await Hall.create({
-    conferenceId,
-    hallName: hallName.trim(),
-    streamLink: streamLink.trim(),
-    status: status || "Active",
-  });
+  let hall;
+
+  try {
+    hall = await Hall.create({
+      conferenceId,
+      hallName: trimmedHallName,
+      slug,
+      streamLink: streamLink.trim(),
+      status: status || "Active",
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return errorResponse(res, {
+        statusCode: 409,
+        message:
+          "A hall with this name or slug already exists in this conference.",
+      });
+    }
+
+    throw error;
+  }
 
   await populateConference(hall);
 
@@ -225,11 +264,7 @@ export const getHalls = asyncHandler(async (req, res) => {
 
   const query = buildHallQuery(req);
 
-  const sort = buildSortQuery(
-    req,
-    HALL_SORT_FIELDS,
-    "createdAt",
-  );
+  const sort = buildSortQuery(req, HALL_SORT_FIELDS, "createdAt");
 
   const cacheKey = `halls:${conferenceId}:admin:${JSON.stringify({
     query,
@@ -260,11 +295,7 @@ export const getHalls = asyncHandler(async (req, res) => {
     Hall.countDocuments(query),
   ]);
 
-  const pagination = buildPaginationMeta(
-    total,
-    page,
-    limit,
-  );
+  const pagination = buildPaginationMeta(total, page, limit);
 
   const responseData = {
     data: halls,
@@ -310,11 +341,7 @@ export const getActiveHalls = asyncHandler(async (req, res) => {
     status: "Active",
   });
 
-  const sort = buildSortQuery(
-    req,
-    HALL_SORT_FIELDS,
-    "createdAt",
-  );
+  const sort = buildSortQuery(req, HALL_SORT_FIELDS, "createdAt");
 
   const cacheKey = `halls:${conferenceId}:active:${JSON.stringify({
     query,
@@ -345,11 +372,7 @@ export const getActiveHalls = asyncHandler(async (req, res) => {
     Hall.countDocuments(query),
   ]);
 
-  const pagination = buildPaginationMeta(
-    total,
-    page,
-    limit,
-  );
+  const pagination = buildPaginationMeta(total, page, limit);
 
   const responseData = {
     data: halls,
@@ -393,11 +416,7 @@ export const getAllActiveHalls = asyncHandler(async (req, res) => {
     status: "Active",
   });
 
-  const sort = buildSortQuery(
-    req,
-    HALL_SORT_FIELDS,
-    "hallName",
-  );
+  const sort = buildSortQuery(req, HALL_SORT_FIELDS, "hallName");
 
   const cacheKey = `halls:${conferenceId}:active:all:${JSON.stringify({
     query,
@@ -414,9 +433,7 @@ export const getAllActiveHalls = asyncHandler(async (req, res) => {
   }
 
   const halls = await populateConference(
-    Hall.find(query)
-      .select(HALL_SELECT_FIELDS)
-      .sort(sort),
+    Hall.find(query).select(HALL_SELECT_FIELDS).sort(sort),
   );
 
   await setCache(cacheKey, halls, 3600);
@@ -435,10 +452,7 @@ export const getAllActiveHalls = asyncHandler(async (req, res) => {
 export const getHallById = asyncHandler(async (req, res) => {
   const { conferenceId, hallId } = req.params;
 
-  if (
-    !isValidObjectId(conferenceId) ||
-    !isValidObjectId(hallId)
-  ) {
+  if (!isValidObjectId(conferenceId) || !isValidObjectId(hallId)) {
     return errorResponse(res, {
       statusCode: 400,
       message: "Invalid conference ID or hall ID.",
@@ -488,26 +502,94 @@ export const getHallById = asyncHandler(async (req, res) => {
 });
 
 //==================================================
+// GET HALL BY SLUG
+// GET /api/conferences/:conferenceId/halls/slug/:slug
+//==================================================
+
+export const getHallBySlug = asyncHandler(async (req, res) => {
+  const { conferenceId } = req.params;
+  const slug = req.params.slug?.trim().toLowerCase();
+
+  if (!isValidObjectId(conferenceId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid conference ID.",
+    });
+  }
+
+  if (!isValidSlug(slug)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid hall slug.",
+    });
+  }
+
+  const conference = await findConference(conferenceId);
+
+  if (!conference) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Conference not found.",
+    });
+  }
+
+  const cacheKey = `hall:${conferenceId}:slug:${slug}`;
+
+  const cachedData = await getCache(cacheKey);
+
+  if (cachedData) {
+    return successResponse(res, {
+      message: "Hall fetched successfully (from cache).",
+      data: cachedData,
+    });
+  }
+
+  const hall = await populateConference(
+    Hall.findOne({
+      conferenceId,
+      slug,
+    }).select(HALL_SELECT_FIELDS),
+  );
+
+  if (!hall) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Hall not found in this conference.",
+    });
+  }
+
+  await setCache(cacheKey, hall, 3600);
+
+  return successResponse(res, {
+    message: "Hall fetched successfully.",
+    data: hall,
+  });
+});
+
+//==================================================
 // UPDATE HALL
 // PUT /api/conferences/:conferenceId/halls/:hallId
 //==================================================
 
 export const updateHall = asyncHandler(async (req, res) => {
-  const { conferenceId, hallId } = req.params;
+  const { conferenceId, hallId, slug } = req.params;
 
-  const {
-    hallName,
-    streamLink,
-    status,
-  } = req.body || {};
+  const normalizedSlug =
+    typeof slug === "string" ? slug.trim().toLowerCase() : null;
+
+  const hallLookup = normalizedSlug
+    ? { slug: normalizedSlug }
+    : { _id: hallId };
+
+  const { hallName, streamLink, status } = req.body || {};
 
   if (
     !isValidObjectId(conferenceId) ||
-    !isValidObjectId(hallId)
+    (normalizedSlug ? !isValidSlug(normalizedSlug) : !isValidObjectId(hallId))
   ) {
     return errorResponse(res, {
       statusCode: 400,
-      message: "Invalid conference ID or hall ID.",
+      message: "Invalid conference ID or hall identifier.",
     });
   }
 
@@ -521,8 +603,8 @@ export const updateHall = asyncHandler(async (req, res) => {
   }
 
   const hall = await Hall.findOne({
-    _id: hallId,
     conferenceId,
+    ...hallLookup,
   });
 
   if (!hall) {
@@ -565,24 +647,20 @@ export const updateHall = asyncHandler(async (req, res) => {
     });
   }
 
-  if (
-    status !== undefined &&
-    !["Active", "Inactive"].includes(status)
-  ) {
+  if (status !== undefined && !["Active", "Inactive"].includes(status)) {
     return errorResponse(res, {
       statusCode: 400,
       message: "Status must be Active or Inactive.",
     });
   }
 
-  const nextHallName =
-    hallName !== undefined ? hallName.trim() : hall.hallName;
+  const nextHallName = hallName !== undefined ? hallName.trim() : hall.hallName;
 
   // Check duplicate name inside this Conference
 
   if (nextHallName !== hall.hallName) {
     const existingHall = await Hall.findOne({
-      _id: { $ne: hallId },
+      _id: { $ne: hall._id },
       conferenceId,
       hallName: nextHallName,
     });
@@ -625,15 +703,22 @@ export const updateHall = asyncHandler(async (req, res) => {
 //==================================================
 
 export const deleteHall = asyncHandler(async (req, res) => {
-  const { conferenceId, hallId } = req.params;
+  const { conferenceId, hallId, slug } = req.params;
+
+  const normalizedSlug =
+    typeof slug === "string" ? slug.trim().toLowerCase() : null;
+
+  const hallLookup = normalizedSlug
+    ? { slug: normalizedSlug }
+    : { _id: hallId };
 
   if (
     !isValidObjectId(conferenceId) ||
-    !isValidObjectId(hallId)
+    (normalizedSlug ? !isValidSlug(normalizedSlug) : !isValidObjectId(hallId))
   ) {
     return errorResponse(res, {
       statusCode: 400,
-      message: "Invalid conference ID or hall ID.",
+      message: "Invalid conference ID or hall identifier.",
     });
   }
 
@@ -647,8 +732,8 @@ export const deleteHall = asyncHandler(async (req, res) => {
   }
 
   const hall = await Hall.findOne({
-    _id: hallId,
     conferenceId,
+    ...hallLookup,
   });
 
   if (!hall) {

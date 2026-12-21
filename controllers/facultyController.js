@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 import Faculty from "../models/Faculty.js";
@@ -50,6 +49,66 @@ const validateSpeciality = async (specialityId) => {
 };
 
 //==================================================
+// Helper: Slugify
+//==================================================
+
+const slugify = (value) => {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+};
+
+//==================================================
+// Helper: Generate Unique Faculty Slug
+//==================================================
+
+const generateUniqueFacultySlug = async (
+  fullName,
+  excludeId = null,
+) => {
+  const baseSlug = slugify(fullName);
+
+  if (!baseSlug) {
+    throw new Error("Unable to generate faculty slug.");
+  }
+
+  let slug = baseSlug;
+  let counter = 2;
+
+  while (true) {
+    const query = { slug };
+
+    if (excludeId) {
+      query._id = { $ne: excludeId };
+    }
+
+    const existingFaculty = await Faculty.exists(query);
+
+    if (!existingFaculty) {
+      return slug;
+    }
+
+    slug = `${baseSlug}-${counter}`;
+    counter += 1;
+  }
+};
+
+//==================================================
+// Helper: Validate Slug
+//==================================================
+
+const isValidSlug = (slug) => {
+  return (
+    typeof slug === "string" &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
+  );
+};
+
+//==================================================
 // Create Faculty (Admin Only)
 //==================================================
 
@@ -65,10 +124,14 @@ export const createFaculty = asyncHandler(async (req, res) => {
   // Validate Required Fields
 
   if (
-    !fullName?.trim() ||
-    !email?.trim() ||
-    !mobile?.trim() ||
-    !affiliation?.trim() ||
+    typeof fullName !== "string" ||
+    !fullName.trim() ||
+    typeof email !== "string" ||
+    !email.trim() ||
+    typeof mobile !== "string" ||
+    !mobile.trim() ||
+    typeof affiliation !== "string" ||
+    !affiliation.trim() ||
     !specialityId
   ) {
     return errorResponse(res, {
@@ -77,8 +140,10 @@ export const createFaculty = asyncHandler(async (req, res) => {
     });
   }
 
+  const trimmedFullName = fullName.trim();
   const trimmedEmail = email.trim().toLowerCase();
   const trimmedMobile = mobile.trim();
+  const trimmedAffiliation = affiliation.trim();
 
   // Validate Speciality ID and Existence
 
@@ -108,15 +173,34 @@ export const createFaculty = asyncHandler(async (req, res) => {
     });
   }
 
+  // Generate Unique Slug
+
+  const slug = await generateUniqueFacultySlug(trimmedFullName);
+
   // Create Faculty
 
-  const faculty = await Faculty.create({
-    fullName,
-    email: trimmedEmail,
-    mobile: trimmedMobile,
-    affiliation,
-    specialityId,
-  });
+  let faculty;
+
+  try {
+    faculty = await Faculty.create({
+      fullName: trimmedFullName,
+      slug,
+      email: trimmedEmail,
+      mobile: trimmedMobile,
+      affiliation: trimmedAffiliation,
+      specialityId,
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return errorResponse(res, {
+        statusCode: 409,
+        message:
+          "Faculty with this email, mobile or slug already exists.",
+      });
+    }
+
+    throw error;
+  }
 
   // Populate Speciality
 
@@ -147,6 +231,7 @@ export const getFaculties = asyncHandler(async (req, res) => {
 
   const searchQuery = buildSearchQuery(req, [
     "fullName",
+    "slug",
     "email",
     "mobile",
     "affiliation",
@@ -233,24 +318,46 @@ export const getFaculties = asyncHandler(async (req, res) => {
 });
 
 //==================================================
-// Get Faculty By ID (Admin Only)
+// Internal Helper: Get Faculty By Identifier
 //==================================================
 
-export const getFacultyById = asyncHandler(async (req, res) => {
-  const { id } = req.params;
+const getFacultyByIdentifier = async (
+  req,
+  res,
+  identifierType,
+) => {
+  const { id, slug } = req.params;
 
-  // Validate ObjectId
+  let query;
+  let cacheIdentifier;
 
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    return errorResponse(res, {
-      statusCode: 400,
-      message: "Invalid faculty ID.",
-    });
+  if (identifierType === "id") {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid faculty ID.",
+      });
+    }
+
+    query = { _id: id };
+    cacheIdentifier = id;
+  } else {
+    const normalizedSlug = slug?.trim().toLowerCase();
+
+    if (!isValidSlug(normalizedSlug)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid faculty slug.",
+      });
+    }
+
+    query = { slug: normalizedSlug };
+    cacheIdentifier = `slug:${normalizedSlug}`;
   }
 
   // Redis Cache Key
 
-  const cacheKey = `faculty:${id}`;
+  const cacheKey = `faculty:${cacheIdentifier}`;
 
   // Check Redis Cache
 
@@ -265,7 +372,7 @@ export const getFacultyById = asyncHandler(async (req, res) => {
 
   // MongoDB
 
-  const faculty = await Faculty.findById(id).populate(
+  const faculty = await Faculty.findOne(query).populate(
     "specialityId",
     "specialityName",
   );
@@ -285,14 +392,31 @@ export const getFacultyById = asyncHandler(async (req, res) => {
     message: "Faculty fetched successfully.",
     data: faculty,
   });
+};
+
+//==================================================
+// Get Faculty By ID (Admin Only)
+//==================================================
+
+export const getFacultyById = asyncHandler(async (req, res) => {
+  return getFacultyByIdentifier(req, res, "id");
+});
+
+//==================================================
+// Get Faculty By Slug (Admin Only)
+//==================================================
+
+export const getFacultyBySlug = asyncHandler(async (req, res) => {
+  return getFacultyByIdentifier(req, res, "slug");
 });
 
 //==================================================
 // Update Faculty (Admin Only)
+// Supports ID and Slug
 //==================================================
 
 export const updateFaculty = asyncHandler(async (req, res) => {
-  const { id } = req.params;
+  const { id, slug } = req.params;
 
   const {
     fullName,
@@ -302,22 +426,41 @@ export const updateFaculty = asyncHandler(async (req, res) => {
     specialityId,
   } = req.body || {};
 
-  // Validate ObjectId
+  let facultyLookup;
 
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    return errorResponse(res, {
-      statusCode: 400,
-      message: "Invalid faculty ID.",
-    });
+  if (slug !== undefined) {
+    const normalizedSlug = slug.trim().toLowerCase();
+
+    if (!isValidSlug(normalizedSlug)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid faculty slug.",
+      });
+    }
+
+    facultyLookup = { slug: normalizedSlug };
+  } else {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid faculty ID.",
+      });
+    }
+
+    facultyLookup = { _id: id };
   }
 
   // Validate Required Fields
 
   if (
-    !fullName?.trim() ||
-    !email?.trim() ||
-    !mobile?.trim() ||
-    !affiliation?.trim() ||
+    typeof fullName !== "string" ||
+    !fullName.trim() ||
+    typeof email !== "string" ||
+    !email.trim() ||
+    typeof mobile !== "string" ||
+    !mobile.trim() ||
+    typeof affiliation !== "string" ||
+    !affiliation.trim() ||
     !specialityId
   ) {
     return errorResponse(res, {
@@ -328,7 +471,7 @@ export const updateFaculty = asyncHandler(async (req, res) => {
 
   // Find Faculty
 
-  const faculty = await Faculty.findById(id);
+  const faculty = await Faculty.findOne(facultyLookup);
 
   if (!faculty) {
     return errorResponse(res, {
@@ -337,8 +480,10 @@ export const updateFaculty = asyncHandler(async (req, res) => {
     });
   }
 
+  const trimmedFullName = fullName.trim();
   const trimmedEmail = email.trim().toLowerCase();
   const trimmedMobile = mobile.trim();
+  const trimmedAffiliation = affiliation.trim();
 
   // Validate Speciality
 
@@ -354,7 +499,7 @@ export const updateFaculty = asyncHandler(async (req, res) => {
   // Check Duplicate Email or Mobile
 
   const existingFaculty = await Faculty.findOne({
-    _id: { $ne: id },
+    _id: { $ne: faculty._id },
     $or: [
       { email: trimmedEmail },
       { mobile: trimmedMobile },
@@ -370,14 +515,27 @@ export const updateFaculty = asyncHandler(async (req, res) => {
   }
 
   // Update Faculty
+  // Existing slug is intentionally preserved.
 
-  faculty.fullName = fullName.trim();
+  faculty.fullName = trimmedFullName;
   faculty.email = trimmedEmail;
   faculty.mobile = trimmedMobile;
-  faculty.affiliation = affiliation.trim();
+  faculty.affiliation = trimmedAffiliation;
   faculty.specialityId = specialityId;
 
-  await faculty.save();
+  try {
+    await faculty.save();
+  } catch (error) {
+    if (error.code === 11000) {
+      return errorResponse(res, {
+        statusCode: 409,
+        message:
+          "Another faculty already uses this email, mobile or slug.",
+      });
+    }
+
+    throw error;
+  }
 
   // Populate Speciality
 
@@ -395,23 +553,39 @@ export const updateFaculty = asyncHandler(async (req, res) => {
 
 //==================================================
 // Delete Faculty (Admin Only)
+// Supports ID and Slug
 //==================================================
 
 export const deleteFaculty = asyncHandler(async (req, res) => {
-  const { id } = req.params;
+  const { id, slug } = req.params;
 
-  // Validate ObjectId
+  let facultyLookup;
 
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    return errorResponse(res, {
-      statusCode: 400,
-      message: "Invalid faculty ID.",
-    });
+  if (slug !== undefined) {
+    const normalizedSlug = slug.trim().toLowerCase();
+
+    if (!isValidSlug(normalizedSlug)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid faculty slug.",
+      });
+    }
+
+    facultyLookup = { slug: normalizedSlug };
+  } else {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid faculty ID.",
+      });
+    }
+
+    facultyLookup = { _id: id };
   }
 
   // Find Faculty
 
-  const faculty = await Faculty.findById(id);
+  const faculty = await Faculty.findOne(facultyLookup);
 
   if (!faculty) {
     return errorResponse(res, {

@@ -9,7 +9,9 @@ import {
   importCoupons,
   getCoupons,
   getCouponById,
+  getCouponBySlug,
   deleteCoupon,
+  deleteCouponBySlug,
 } from "../controllers/couponController.js";
 
 const router = express.Router({
@@ -22,7 +24,6 @@ router.use(
   authorize("admin"),
 );
 
-
 //==================================================
 // IMPORT COUPON FILE
 // POST /api/conferences/:conferenceId/coupons/import
@@ -34,7 +35,6 @@ router.post(
   importCoupons,
 );
 
-
 //==================================================
 // GET ALL COUPONS
 // GET /api/conferences/:conferenceId/coupons
@@ -45,10 +45,17 @@ router.get(
   getCoupons,
 );
 
+//==================================================
+// GET / DELETE COUPON BY SLUG
+//==================================================
+
+router
+  .route("/slug/:slug")
+  .get(getCouponBySlug)
+  .delete(deleteCouponBySlug);
 
 //==================================================
-// GET COUPON BY ID
-// DELETE COUPON
+// GET / DELETE COUPON BY ID
 //==================================================
 
 router

@@ -1,4 +1,3 @@
-
 import express from "express";
 
 import {
@@ -7,6 +6,7 @@ import {
   getActiveHalls,
   getAllActiveHalls,
   getHallById,
+  getHallBySlug,
   updateHall,
   deleteHall,
 } from "../controllers/hallController.js";
@@ -31,6 +31,13 @@ router.get("/active", getActiveHalls);
 
 // GET all active halls without pagination
 router.get("/active/all", getAllActiveHalls);
+
+// GET, UPDATE and DELETE hall by slug
+router
+  .route("/slug/:slug")
+  .get(getHallBySlug)
+  .put(updateHall)
+  .delete(deleteHall);
 
 // GET, UPDATE and DELETE hall by ID
 router

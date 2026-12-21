@@ -529,19 +529,34 @@ export const cashfreeWebhook = asyncHandler(async (req, res) => {
 //==================================================
 
 export const getPaymentDetails = asyncHandler(async (req, res) => {
-  const { registrationId } = req.params;
+  const { registrationId, slug } = req.params;
 
-  if (!/^[a-f\d]{24}$/i.test(String(registrationId))) {
-    return errorResponse(res, {
-      statusCode: 400,
-      message: "Invalid registration ID.",
-    });
+  const query = {};
+
+  if (slug !== undefined) {
+    const normalizedSlug = slug.trim().toLowerCase();
+
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(normalizedSlug)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid registration slug.",
+      });
+    }
+
+    query.slug = normalizedSlug;
+  } else {
+    if (!/^[a-f\d]{24}$/i.test(String(registrationId))) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid registration ID.",
+      });
+    }
+
+    query._id = registrationId;
   }
 
-  const query = {
-    _id: registrationId,
-  };
-
+  // Users can only access their own registration.
+  // Admins can access any registration.
   if (req.user.role !== "admin") {
     query.userId = req.user._id;
   }
@@ -559,6 +574,7 @@ export const getPaymentDetails = asyncHandler(async (req, res) => {
     message: "Payment details fetched successfully.",
     data: {
       registrationId: registration._id,
+      slug: registration.slug,
       registrationNumber: registration.registrationNumber,
       conferenceId: registration.conferenceId,
       conferenceType: registration.conferenceType,

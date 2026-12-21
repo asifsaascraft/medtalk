@@ -7,9 +7,45 @@ import Conference from "../models/Conference.js";
 
 import asyncHandler from "../utils/asyncHandler.js";
 
-import { successResponse, errorResponse } from "../utils/response.js";
+import {
+  successResponse,
+  errorResponse,
+} from "../utils/response.js";
 
 import generateCouponCode from "../utils/generateCouponCode.js";
+
+//==================================================
+// SLUG HELPERS
+//==================================================
+
+const slugify = (value) => {
+  return value
+    .toString()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+};
+
+const generateUniqueCouponSlug = async (couponCode) => {
+  const baseSlug = slugify(couponCode) || "coupon";
+
+  let slug = baseSlug;
+  let counter = 2;
+
+  while (await Coupon.exists({ slug })) {
+    slug = `${baseSlug}-${counter}`;
+    counter++;
+  }
+
+  return slug;
+};
+
+const isValidSlug = (slug) => {
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+};
 
 //==================================================
 // IMPORT COUPONS
@@ -48,11 +84,9 @@ export const importCoupons = asyncHandler(async (req, res) => {
     type: "buffer",
   });
 
-  const sheet =
-    workbook.Sheets[workbook.SheetNames[0]];
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
 
-  const rows =
-    XLSX.utils.sheet_to_json(sheet);
+  const rows = XLSX.utils.sheet_to_json(sheet);
 
   //==================================================
   // Counters
@@ -178,9 +212,7 @@ export const importCoupons = asyncHandler(async (req, res) => {
   // Existing Users
   //==================================================
 
-  const emails = validRows.map(
-    (row) => row.email,
-  );
+  const emails = validRows.map((row) => row.email);
 
   const existingUsers = await User.find({
     email: {
@@ -211,8 +243,7 @@ export const importCoupons = asyncHandler(async (req, res) => {
             email: row.email,
             mobile: row.mobile,
             affiliation: "Coupon Import",
-            specialityId:
-              conference.specialityId,
+            specialityId: conference.specialityId,
             role: "user",
             status: "active",
           },
@@ -222,15 +253,11 @@ export const importCoupons = asyncHandler(async (req, res) => {
   }
 
   if (userBulkOperations.length) {
-    createdUserCount =
-      userBulkOperations.length;
+    createdUserCount = userBulkOperations.length;
 
-    await User.bulkWrite(
-      userBulkOperations,
-      {
-        ordered: false,
-      },
-    );
+    await User.bulkWrite(userBulkOperations, {
+      ordered: false,
+    });
   }
 
   //==================================================
@@ -246,31 +273,23 @@ export const importCoupons = asyncHandler(async (req, res) => {
   const finalUserMap = new Map();
 
   allUsers.forEach((user) => {
-    finalUserMap.set(
-      user.email,
-      user,
-    );
+    finalUserMap.set(user.email, user);
   });
 
   //==================================================
   // Existing Coupons
   //==================================================
 
-  const existingCoupons =
-    await Coupon.find({
-      conferenceId,
-      email: {
-        $in: emails,
-      },
-    }).select("email");
+  const existingCoupons = await Coupon.find({
+    conferenceId,
+    email: {
+      $in: emails,
+    },
+  }).select("email");
 
-  const couponEmailSet =
-    new Set(
-      existingCoupons.map(
-        (coupon) =>
-          coupon.email,
-      ),
-    );
+  const couponEmailSet = new Set(
+    existingCoupons.map((coupon) => coupon.email),
+  );
 
   //==================================================
   // Prepare Coupon Insert Operations
@@ -279,27 +298,35 @@ export const importCoupons = asyncHandler(async (req, res) => {
   const couponBulkOperations = [];
 
   for (const row of validRows) {
-    if (
-      couponEmailSet.has(
-        row.email,
-      )
-    ) {
+    if (couponEmailSet.has(row.email)) {
       skippedCount++;
 
       errors.push({
         row: row.rowNumber,
         email: row.email,
-        reason:
-          "Coupon already exists for this conference.",
+        reason: "Coupon already exists for this conference.",
       });
 
       continue;
     }
 
-    const user =
-      finalUserMap.get(
-        row.email,
-      );
+    const user = finalUserMap.get(row.email);
+
+    if (!user) {
+      skippedCount++;
+
+      errors.push({
+        row: row.rowNumber,
+        email: row.email,
+        reason: "User could not be found or created.",
+      });
+
+      continue;
+    }
+
+    const couponCode = generateCouponCode();
+
+    const slug = await generateUniqueCouponSlug(couponCode);
 
     couponBulkOperations.push({
       insertOne: {
@@ -314,8 +341,9 @@ export const importCoupons = asyncHandler(async (req, res) => {
 
           mobile: row.mobile,
 
-          couponCode:
-            generateCouponCode(),
+          couponCode,
+
+          slug,
 
           status: "Unused",
         },
@@ -330,12 +358,9 @@ export const importCoupons = asyncHandler(async (req, res) => {
   //==================================================
 
   if (couponBulkOperations.length) {
-    await Coupon.bulkWrite(
-      couponBulkOperations,
-      {
-        ordered: false,
-      },
-    );
+    await Coupon.bulkWrite(couponBulkOperations, {
+      ordered: false,
+    });
   }
 
   //==================================================
@@ -343,14 +368,12 @@ export const importCoupons = asyncHandler(async (req, res) => {
   //==================================================
 
   return successResponse(res, {
-    message:
-      "Coupon import completed successfully.",
+    message: "Coupon import completed successfully.",
 
     data: {
       conferenceId,
 
-      conferenceName:
-        conference.conferenceName,
+      conferenceName: conference.conferenceName,
 
       totalRows,
 
@@ -362,11 +385,9 @@ export const importCoupons = asyncHandler(async (req, res) => {
 
       existingUserCount,
 
-      errorCount:
-        errors.length,
+      errorCount: errors.length,
 
-      errors:
-        errors.slice(0, 100),
+      errors: errors.slice(0, 100),
     },
   });
 });
@@ -375,6 +396,7 @@ export const importCoupons = asyncHandler(async (req, res) => {
 // GET ALL COUPONS
 // GET /api/conferences/:conferenceId/coupons
 //==================================================
+
 export const getCoupons = asyncHandler(async (req, res) => {
   const { conferenceId } = req.params;
 
@@ -394,16 +416,46 @@ export const getCoupons = asyncHandler(async (req, res) => {
 });
 
 //==================================================
-// GET COUPON BY ID
-// GET /api/conferences/:conferenceId/coupons/:couponId
+// INTERNAL COUPON LOOKUP
 //==================================================
-export const getCouponById = asyncHandler(async (req, res) => {
-  const { conferenceId, couponId } = req.params;
 
-  const coupon = await Coupon.findOne({
-    _id: couponId,
+const getCouponByIdentifier = async (req, res, identifierType) => {
+  const { conferenceId } = req.params;
+
+  let query = {
     conferenceId,
-  }).populate("userId", "fullName email mobile");
+  };
+
+  if (identifierType === "id") {
+    const { couponId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(couponId)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid coupon ID.",
+      });
+    }
+
+    query._id = couponId;
+  }
+
+  if (identifierType === "slug") {
+    const slug = req.params.slug?.trim().toLowerCase();
+
+    if (!slug || !isValidSlug(slug)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid coupon slug.",
+      });
+    }
+
+    query.slug = slug;
+  }
+
+  const coupon = await Coupon.findOne(query).populate(
+    "userId",
+    "fullName email mobile",
+  );
 
   if (!coupon) {
     return errorResponse(res, {
@@ -417,18 +469,80 @@ export const getCouponById = asyncHandler(async (req, res) => {
 
     data: coupon,
   });
+};
+
+//==================================================
+// GET COUPON BY ID
+// GET /api/conferences/:conferenceId/coupons/:couponId
+//==================================================
+
+export const getCouponById = asyncHandler(async (req, res) => {
+  return getCouponByIdentifier(req, res, "id");
 });
 
 //==================================================
-// DELETE COUPON
+// GET COUPON BY SLUG
+// GET /api/conferences/:conferenceId/coupons/slug/:slug
+//==================================================
+
+export const getCouponBySlug = asyncHandler(async (req, res) => {
+  return getCouponByIdentifier(req, res, "slug");
+});
+
+//==================================================
+// DELETE COUPON BY ID
 // DELETE /api/conferences/:conferenceId/coupons/:couponId
 //==================================================
+
 export const deleteCoupon = asyncHandler(async (req, res) => {
   const { conferenceId, couponId } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(couponId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid coupon ID.",
+    });
+  }
 
   const coupon = await Coupon.findOne({
     _id: couponId,
     conferenceId,
+  });
+
+  if (!coupon) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Coupon not found.",
+    });
+  }
+
+  await coupon.deleteOne();
+
+  return successResponse(res, {
+    message: "Coupon deleted successfully.",
+  });
+});
+
+//==================================================
+// DELETE COUPON BY SLUG
+// DELETE /api/conferences/:conferenceId/coupons/slug/:slug
+//==================================================
+
+export const deleteCouponBySlug = asyncHandler(async (req, res) => {
+  const { conferenceId } = req.params;
+
+  const slug = req.params.slug?.trim().toLowerCase();
+
+  if (!slug || !isValidSlug(slug)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid coupon slug.",
+    });
+  }
+
+  const coupon = await Coupon.findOne({
+    conferenceId,
+    slug,
   });
 
   if (!coupon) {

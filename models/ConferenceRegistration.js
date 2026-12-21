@@ -23,6 +23,13 @@ const ConferenceRegistrationSchema = new mongoose.Schema(
       trim: true,
     },
 
+    slug: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: undefined,
+    },
+
     conferenceType: {
       type: String,
       enum: ["Paid", "Free", "Restricted"],
@@ -141,6 +148,14 @@ ConferenceRegistrationSchema.index(
   },
 );
 
+ConferenceRegistrationSchema.index(
+  { slug: 1 },
+  {
+    unique: true,
+    sparse: true,
+  },
+);
+
 ConferenceRegistrationSchema.index({
   conferenceId: 1,
   registrationStatus: 1,
@@ -150,6 +165,26 @@ ConferenceRegistrationSchema.index({
 ConferenceRegistrationSchema.index({
   userId: 1,
   createdAt: -1,
+});
+
+const slugify = (value) => {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+};
+
+// Automatically generate slug from registrationNumber.
+// Existing slug is preserved when the document is updated.
+ConferenceRegistrationSchema.pre("validate", function (next) {
+  if (!this.slug && this.registrationNumber) {
+    this.slug = slugify(this.registrationNumber);
+  }
+
+  next();
 });
 
 ConferenceRegistrationSchema.set("toJSON", {

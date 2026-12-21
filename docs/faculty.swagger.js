@@ -1,8 +1,4 @@
-
-import {
-  createFacultyExample,
-  updateFacultyExample,
-} from "./examples.js";
+import { createFacultyExample, updateFacultyExample } from "./examples.js";
 
 const facultyPaths = {
   //==================================================
@@ -104,20 +100,14 @@ const facultyPaths = {
             type: "string",
             example: "Rahul",
           },
-          description:
-            "Search by full name, email, mobile or affiliation.",
+          description: "Search by full name, email, mobile or affiliation.",
         },
         {
           in: "query",
           name: "sortBy",
           schema: {
             type: "string",
-            enum: [
-              "fullName",
-              "email",
-              "createdAt",
-              "updatedAt",
-            ],
+            enum: ["fullName", "email", "createdAt", "updatedAt"],
             example: "createdAt",
           },
           description: "Field used for sorting.",
@@ -162,6 +152,178 @@ const facultyPaths = {
         },
         500: {
           description: "Internal server error.",
+        },
+      },
+    },
+  },
+
+  //==================================================
+  // Get / Update / Delete Faculty By Slug
+  //==================================================
+
+  "/faculties/slug/{slug}": {
+    // Get Faculty By Slug
+
+    get: {
+      tags: ["Faculty"],
+      summary: "Get Faculty By Slug",
+      description: "Get faculty details by unique slug. Admin only.",
+
+      security: [
+        {
+          bearerAuth: [],
+        },
+      ],
+
+      parameters: [
+        {
+          in: "path",
+          name: "slug",
+          required: true,
+          schema: {
+            type: "string",
+            example: "dr-rahul-sharma",
+          },
+          description: "Unique URL-friendly Faculty slug.",
+        },
+      ],
+
+      responses: {
+        200: {
+          description: "Faculty fetched successfully.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/FacultySuccessResponse",
+              },
+            },
+          },
+        },
+        400: {
+          description: "Invalid faculty slug.",
+        },
+        401: {
+          description: "Unauthorized.",
+        },
+        403: {
+          description: "Forbidden.",
+        },
+        404: {
+          description: "Faculty not found.",
+        },
+      },
+    },
+
+    // Update Faculty By Slug
+
+    put: {
+      tags: ["Faculty"],
+      summary: "Update Faculty By Slug",
+      description:
+        "Update faculty details using the faculty slug. The existing slug remains unchanged when fullName is updated. Admin only.",
+
+      security: [
+        {
+          bearerAuth: [],
+        },
+      ],
+
+      parameters: [
+        {
+          in: "path",
+          name: "slug",
+          required: true,
+          schema: {
+            type: "string",
+            example: "dr-rahul-sharma",
+          },
+          description: "Unique URL-friendly Faculty slug.",
+        },
+      ],
+
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              $ref: "#/components/schemas/UpdateFacultyRequest",
+            },
+            example: updateFacultyExample,
+          },
+        },
+      },
+
+      responses: {
+        200: {
+          description: "Faculty updated successfully.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/FacultySuccessResponse",
+              },
+            },
+          },
+        },
+        400: {
+          description: "Validation error, invalid slug or invalid speciality.",
+        },
+        401: {
+          description: "Unauthorized.",
+        },
+        403: {
+          description: "Forbidden.",
+        },
+        404: {
+          description: "Faculty not found.",
+        },
+        409: {
+          description: "Email or mobile already exists.",
+        },
+      },
+    },
+
+    // Delete Faculty By Slug
+
+    delete: {
+      tags: ["Faculty"],
+      summary: "Delete Faculty By Slug",
+      description:
+        "Delete a faculty member using their unique slug. Admin only.",
+
+      security: [
+        {
+          bearerAuth: [],
+        },
+      ],
+
+      parameters: [
+        {
+          in: "path",
+          name: "slug",
+          required: true,
+          schema: {
+            type: "string",
+            example: "dr-rahul-sharma",
+          },
+          description: "Unique URL-friendly Faculty slug.",
+        },
+      ],
+
+      responses: {
+        200: {
+          description: "Faculty deleted successfully.",
+        },
+        400: {
+          description: "Invalid faculty slug.",
+        },
+        401: {
+          description: "Unauthorized.",
+        },
+        403: {
+          description: "Forbidden.",
+        },
+        404: {
+          description: "Faculty not found.",
         },
       },
     },

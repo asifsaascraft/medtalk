@@ -66,6 +66,52 @@ const isValidPassword = (password) => {
 };
 
 //==================================================
+// Helper: Generate User Slug
+//==================================================
+
+const slugify = (value) => {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+};
+
+//==================================================
+// Helper: Generate Unique User Slug
+//==================================================
+
+const generateUniqueUserSlug = async (fullName, excludeId = null) => {
+  const baseSlug = slugify(fullName);
+
+  if (!baseSlug) {
+    throw new Error("Unable to generate user slug.");
+  }
+
+  let slug = baseSlug;
+  let counter = 2;
+
+  while (true) {
+    const query = { slug };
+
+    if (excludeId) {
+      query._id = { $ne: excludeId };
+    }
+
+    const existingUser = await User.exists(query);
+
+    if (!existingUser) {
+      return slug;
+    }
+
+    slug = `${baseSlug}-${counter}`;
+    counter += 1;
+  }
+};
+
+//==================================================
 // Helper: Compare Secrets Safely
 //==================================================
 
@@ -225,8 +271,11 @@ export const setupAdmin = asyncHandler(async (req, res) => {
   }
 
   try {
+    const slug = await generateUniqueUserSlug(fullName.trim());
+
     const admin = await User.create({
-      fullName,
+      fullName: fullName.trim(),
+      slug,
       email,
       mobile,
       affiliation,
@@ -404,15 +453,18 @@ export const registerUser = asyncHandler(async (req, res) => {
   }
 
   try {
-    const user = await User.create({
-      fullName,
-      email,
-      mobile,
-      affiliation,
-      specialityId,
-      role: "user",
-      status: "active",
-    });
+    const slug = await generateUniqueUserSlug(fullName.trim());
+
+const user = await User.create({
+  fullName: fullName.trim(),
+  slug,
+  email,
+  mobile,
+  affiliation,
+  specialityId,
+  role: "user",
+  status: "active",
+});
 
     return successResponse(res, {
       statusCode: 201,
@@ -897,12 +949,11 @@ export const getMe = asyncHandler(async (req, res) => {
   });
 });
 
-
- //==================================================
- // UPDATE PROFILE
- // PATCH /api/auth/profile
- // Available for User and Admin
- //==================================================
+//==================================================
+// UPDATE PROFILE
+// PATCH /api/auth/profile
+// Available for User and Admin
+//==================================================
 
 //==================================================
 // UPDATE PROFILE
@@ -914,11 +965,7 @@ export const updateProfile = asyncHandler(async (req, res) => {
   const body = req.body;
 
   // Validate request body.
-  if (
-    !body ||
-    typeof body !== "object" ||
-    Array.isArray(body)
-  ) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return errorResponse(res, {
       statusCode: 400,
       message: "Please provide a valid request body.",
@@ -983,10 +1030,7 @@ export const updateProfile = asyncHandler(async (req, res) => {
 
   // Update Email Directly (No OTP Verification).
   if (body.email !== undefined) {
-    if (
-      typeof body.email !== "string" ||
-      !isValidEmail(body.email)
-    ) {
+    if (typeof body.email !== "string" || !isValidEmail(body.email)) {
       return errorResponse(res, {
         statusCode: 400,
         message: "Please provide a valid email address.",

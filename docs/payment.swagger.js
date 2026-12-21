@@ -301,6 +301,56 @@ const paymentPaths = {
       },
     },
   },
+  "/payments/slug/{slug}": {
+  get: {
+    tags: ["Payments - Cashfree"],
+    summary: "Get Payment Details By Registration Slug",
+    description:
+      "Returns payment details using the unique registration slug. An authenticated user can view only their own registration. An authenticated admin can view any registration.",
+    security: [{ bearerAuth: [] }],
+    parameters: [
+      {
+        name: "slug",
+        in: "path",
+        required: true,
+        description: "Unique slug of the conference registration.",
+        schema: {
+          type: "string",
+          example: "mt-1765000000000-a1b2c3",
+        },
+      },
+    ],
+    responses: {
+      200: {
+        description: "Payment details fetched successfully.",
+        content: {
+          "application/json": {
+            schema: {
+              $ref: "#/components/schemas/PaymentDetailsResponse",
+            },
+          },
+        },
+      },
+      400: {
+        description: "Invalid registration slug.",
+        content: {
+          "application/json": {
+            schema: {
+              $ref: "#/components/schemas/ErrorResponse",
+            },
+          },
+        },
+      },
+      401: {
+        description: "Authentication required.",
+      },
+      404: {
+        description:
+          "Payment details not found or registration does not belong to the authenticated user.",
+      },
+    },
+  },
+},
 };
 
 export default paymentPaths;

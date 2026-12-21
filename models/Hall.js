@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const HallSchema = new mongoose.Schema(
@@ -16,6 +15,13 @@ const HallSchema = new mongoose.Schema(
       trim: true,
       minlength: [2, "Hall Name must be at least 2 characters."],
       maxlength: [100, "Hall Name cannot exceed 100 characters."],
+    },
+
+    slug: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: undefined,
     },
 
     streamLink: {
@@ -54,6 +60,18 @@ const HallSchema = new mongoose.Schema(
 HallSchema.index(
   { conferenceId: 1, hallName: 1 },
   { unique: true },
+);
+
+// Prevent duplicate slugs inside the same conference.
+// Partial index allows existing documents without slugs.
+HallSchema.index(
+  { conferenceId: 1, slug: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      slug: { $type: "string" },
+    },
+  },
 );
 
 // Improve common conference hall queries.

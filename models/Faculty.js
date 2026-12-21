@@ -2,13 +2,19 @@ import mongoose from "mongoose";
 
 const FacultySchema = new mongoose.Schema(
   {
-
     fullName: {
       type: String,
       required: [true, "Faculty name is required."],
       trim: true,
       minlength: 2,
       maxlength: 100,
+    },
+
+    slug: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: undefined,
     },
 
     email: {
@@ -55,11 +61,16 @@ const FacultySchema = new mongoose.Schema(
 // Indexes
 //==============================
 
-// Speciality
+FacultySchema.index({ specialityId: 1 });
 
-FacultySchema.index({
-  specialityId: 1,
-});
+// Unique Faculty slug
+FacultySchema.index(
+  { slug: 1 },
+  {
+    unique: true,
+    sparse: true,
+  },
+);
 
 //==============================
 // JSON Transform
@@ -72,11 +83,12 @@ FacultySchema.set("toJSON", {
   },
 });
 
-
 //==============================
 // Export
 //==============================
 
-const Faculty = mongoose.models.Faculty || mongoose.model("Faculty", FacultySchema);
+const Faculty =
+  mongoose.models.Faculty ||
+  mongoose.model("Faculty", FacultySchema);
 
 export default Faculty;

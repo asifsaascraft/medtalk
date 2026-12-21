@@ -13,9 +13,7 @@ const conferenceIdParameter = {
 
 const couponIdParameter = {
   name: "couponId",
-
   in: "path",
-
   required: true,
 
   schema: {
@@ -26,6 +24,19 @@ const couponIdParameter = {
   description: "MongoDB ID of the Coupon.",
 };
 
+const couponSlugParameter = {
+  name: "slug",
+  in: "path",
+  required: true,
+
+  schema: {
+    type: "string",
+    example: "a7f2c9d1",
+  },
+
+  description: "Unique URL-friendly slug of the Coupon.",
+};
+
 const couponPaths = {
   "/conferences/{conferenceId}/coupons/import": {
     post: {
@@ -34,7 +45,7 @@ const couponPaths = {
       summary: "Import Coupons",
 
       description:
-        "Import Conference Coupons using Excel or CSV file. Users are automatically created if they do not already exist.",
+        "Import Conference Coupons using Excel or CSV file. Users are automatically created if they do not already exist. Coupon slugs are generated automatically from coupon codes.",
 
       security: [{ bearerAuth: [] }],
 
@@ -83,6 +94,7 @@ const couponPaths = {
       },
     },
   },
+
   "/conferences/{conferenceId}/coupons": {
     get: {
       tags: ["Admin - Coupons"],
@@ -110,15 +122,26 @@ const couponPaths = {
       },
     },
   },
-  "/conferences/{conferenceId}/coupons/{couponId}": {
+
+  //==================================================
+  // COUPON BY SLUG
+  //==================================================
+
+  "/conferences/{conferenceId}/coupons/slug/{slug}": {
     get: {
       tags: ["Admin - Coupons"],
 
-      summary: "Get Coupon By ID",
+      summary: "Get Coupon By Slug",
+
+      description:
+        "Returns a coupon belonging to the specified Conference using its unique slug.",
 
       security: [{ bearerAuth: [] }],
 
-      parameters: [conferenceIdParameter, couponIdParameter],
+      parameters: [
+        conferenceIdParameter,
+        couponSlugParameter,
+      ],
 
       responses: {
         200: {
@@ -132,6 +155,109 @@ const couponPaths = {
             },
           },
         },
+
+        400: {
+          description: "Invalid coupon slug.",
+        },
+
+        401: {
+          description: "Unauthorized.",
+        },
+
+        403: {
+          description: "Admin access required.",
+        },
+
+        404: {
+          description: "Coupon not found.",
+        },
+      },
+    },
+
+    delete: {
+      tags: ["Admin - Coupons"],
+
+      summary: "Delete Coupon By Slug",
+
+      description:
+        "Deletes a coupon belonging to the specified Conference using its unique slug.",
+
+      security: [{ bearerAuth: [] }],
+
+      parameters: [
+        conferenceIdParameter,
+        couponSlugParameter,
+      ],
+
+      responses: {
+        200: {
+          description: "Coupon deleted successfully.",
+        },
+
+        400: {
+          description: "Invalid coupon slug.",
+        },
+
+        401: {
+          description: "Unauthorized.",
+        },
+
+        403: {
+          description: "Admin access required.",
+        },
+
+        404: {
+          description: "Coupon not found.",
+        },
+      },
+    },
+  },
+
+  //==================================================
+  // COUPON BY ID
+  //==================================================
+
+  "/conferences/{conferenceId}/coupons/{couponId}": {
+    get: {
+      tags: ["Admin - Coupons"],
+
+      summary: "Get Coupon By ID",
+
+      security: [{ bearerAuth: [] }],
+
+      parameters: [
+        conferenceIdParameter,
+        couponIdParameter,
+      ],
+
+      responses: {
+        200: {
+          description: "Coupon fetched successfully.",
+
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/CouponResponse",
+              },
+            },
+          },
+        },
+
+        400: {
+          description: "Invalid coupon ID.",
+        },
+
+        401: {
+          description: "Unauthorized.",
+        },
+
+        403: {
+          description: "Admin access required.",
+        },
+
+        404: {
+          description: "Coupon not found.",
+        },
       },
     },
 
@@ -142,11 +268,26 @@ const couponPaths = {
 
       security: [{ bearerAuth: [] }],
 
-      parameters: [conferenceIdParameter, couponIdParameter],
+      parameters: [
+        conferenceIdParameter,
+        couponIdParameter,
+      ],
 
       responses: {
         200: {
           description: "Coupon deleted successfully.",
+        },
+
+        400: {
+          description: "Invalid coupon ID.",
+        },
+
+        401: {
+          description: "Unauthorized.",
+        },
+
+        403: {
+          description: "Admin access required.",
         },
 
         404: {

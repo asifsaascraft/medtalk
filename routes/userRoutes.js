@@ -1,9 +1,9 @@
-
 import express from "express";
 
 import {
   getAllUsers,
   getUsersAdmin,
+  getUserBySlug,
   updateUserProfile,
 } from "../controllers/userController.js";
 
@@ -14,29 +14,35 @@ const router = express.Router();
 
 // All User Management APIs are admin-only.
 
-// Get all users without pagination.
-router.get(
-  "/",
-  protect,
-  authorize("admin"),
-  getAllUsers,
-);
+//==================================================
+// GET ALL USERS
+//==================================================
 
-// Get users with pagination, search, filter and sorting.
-// Keep this route before any future /:id GET route.
-router.get(
-  "/admin",
-  protect,
-  authorize("admin"),
-  getUsersAdmin,
-);
+router.get("/", protect, authorize("admin"), getAllUsers);
 
-// Update user profile.
-router.patch(
-  "/:id",
-  protect,
-  authorize("admin"),
-  updateUserProfile,
-);
+//==================================================
+// GET USERS WITH PAGINATION
+//==================================================
+
+router.get("/admin", protect, authorize("admin"), getUsersAdmin);
+
+//==================================================
+// GET USER BY SLUG
+//==================================================
+
+router.get("/slug/:slug", protect, authorize("admin"), getUserBySlug);
+
+//==================================================
+// UPDATE USER BY SLUG
+//==================================================
+
+router.patch("/slug/:slug", protect, authorize("admin"), updateUserProfile);
+
+//==================================================
+// UPDATE USER BY OBJECT ID
+// Backward Compatibility
+//==================================================
+
+router.patch("/:id", protect, authorize("admin"), updateUserProfile);
 
 export default router;

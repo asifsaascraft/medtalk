@@ -1,4 +1,3 @@
-
 const conferenceIdParameter = {
   name: "conferenceId",
   in: "path",
@@ -18,6 +17,17 @@ const hallIdParameter = {
   schema: {
     type: "string",
     example: "672b12345678901234567890",
+  },
+};
+
+const hallSlugParameter = {
+  name: "slug",
+  in: "path",
+  required: true,
+  description: "URL-friendly slug of the Hall.",
+  schema: {
+    type: "string",
+    example: "main-auditorium",
   },
 };
 
@@ -59,19 +69,15 @@ const hallListParameters = [
       type: "string",
       enum: ["Active", "Inactive"],
     },
-    description: "Filter halls by status. Not applicable to active-only endpoints.",
+    description:
+      "Filter halls by status. Not applicable to active-only endpoints.",
   },
   {
     name: "sortBy",
     in: "query",
     schema: {
       type: "string",
-      enum: [
-        "hallName",
-        "status",
-        "createdAt",
-        "updatedAt",
-      ],
+      enum: ["hallName", "status", "createdAt", "updatedAt"],
       default: "createdAt",
     },
     description: "Field used for sorting.",
@@ -154,10 +160,7 @@ const hallPaths = {
       description:
         "Returns all halls belonging to the specified Conference with pagination, searching, filtering and sorting.",
       security: [{ bearerAuth: [] }],
-      parameters: [
-        conferenceIdParameter,
-        ...hallListParameters,
-      ],
+      parameters: [conferenceIdParameter, ...hallListParameters],
       responses: {
         200: {
           description: "Halls fetched successfully.",
@@ -246,8 +249,7 @@ const hallPaths = {
       parameters: [
         conferenceIdParameter,
         ...hallListParameters.filter(
-          (parameter) =>
-            !["page", "limit", "status"].includes(parameter.name),
+          (parameter) => !["page", "limit", "status"].includes(parameter.name),
         ),
       ],
       responses: {
@@ -278,6 +280,145 @@ const hallPaths = {
   },
 
   //==================================================
+  // GET, UPDATE AND DELETE HALL BY SLUG
+  //==================================================
+
+  "/conferences/{conferenceId}/halls/slug/{slug}": {
+    get: {
+      tags: ["Admin - Halls"],
+      summary: "Get Hall By Slug",
+      description:
+        "Fetches a Hall by its slug within the specified Conference.",
+      security: [{ bearerAuth: [] }],
+      parameters: [conferenceIdParameter, hallSlugParameter],
+      responses: {
+        200: {
+          description: "Hall fetched successfully.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/HallResponse",
+              },
+            },
+          },
+        },
+        400: {
+          description: "Invalid conference ID or hall slug.",
+        },
+        401: {
+          description: "Unauthorized.",
+        },
+        403: {
+          description: "Admin access required.",
+        },
+        404: {
+          description: "Conference or Hall not found.",
+        },
+      },
+    },
+
+    put: {
+      tags: ["Admin - Halls"],
+      summary: "Update Hall By Slug",
+      description:
+        "Updates hallName, streamLink or status using the Hall slug. The existing slug remains unchanged when hallName is updated.",
+      security: [{ bearerAuth: [] }],
+      parameters: [conferenceIdParameter, hallSlugParameter],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              $ref: "#/components/schemas/UpdateHallRequest",
+            },
+            examples: {
+              updateName: {
+                summary: "Update Hall Name",
+                value: {
+                  hallName: "Updated Main Auditorium",
+                },
+              },
+              updateStreamLink: {
+                summary: "Update Stream Link",
+                value: {
+                  streamLink: "https://example.com/new-live-stream",
+                },
+              },
+              updateStatus: {
+                summary: "Update Status",
+                value: {
+                  status: "Inactive",
+                },
+              },
+              updateAll: {
+                summary: "Update Multiple Fields",
+                value: {
+                  hallName: "Updated Main Auditorium",
+                  streamLink: "https://example.com/new-live-stream",
+                  status: "Active",
+                },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: "Hall updated successfully.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/HallResponse",
+              },
+            },
+          },
+        },
+        400: {
+          description: "Invalid conference ID, hall slug or validation error.",
+        },
+        401: {
+          description: "Unauthorized.",
+        },
+        403: {
+          description: "Admin access required.",
+        },
+        404: {
+          description: "Conference or Hall not found.",
+        },
+        409: {
+          description: "Hall name already exists in this Conference.",
+        },
+      },
+    },
+
+    delete: {
+      tags: ["Admin - Halls"],
+      summary: "Delete Hall By Slug",
+      description:
+        "Deletes a Hall by its slug within the specified Conference.",
+      security: [{ bearerAuth: [] }],
+      parameters: [conferenceIdParameter, hallSlugParameter],
+      responses: {
+        200: {
+          description: "Hall deleted successfully.",
+        },
+        400: {
+          description: "Invalid conference ID or hall slug.",
+        },
+        401: {
+          description: "Unauthorized.",
+        },
+        403: {
+          description: "Admin access required.",
+        },
+        404: {
+          description: "Conference or Hall not found.",
+        },
+      },
+    },
+  },
+
+  //==================================================
   // GET, UPDATE AND DELETE HALL BY ID
   //==================================================
 
@@ -288,10 +429,7 @@ const hallPaths = {
       description:
         "Fetches a Hall only if it belongs to the Conference specified in the URL.",
       security: [{ bearerAuth: [] }],
-      parameters: [
-        conferenceIdParameter,
-        hallIdParameter,
-      ],
+      parameters: [conferenceIdParameter, hallIdParameter],
       responses: {
         200: {
           description: "Hall fetched successfully.",
@@ -324,10 +462,7 @@ const hallPaths = {
       description:
         "Updates hallName, streamLink or status. All fields are optional. conferenceId must not be sent in the request body.",
       security: [{ bearerAuth: [] }],
-      parameters: [
-        conferenceIdParameter,
-        hallIdParameter,
-      ],
+      parameters: [conferenceIdParameter, hallIdParameter],
       requestBody: {
         required: true,
         content: {
@@ -401,10 +536,7 @@ const hallPaths = {
       description:
         "Deletes a Hall only if it belongs to the Conference specified in the URL.",
       security: [{ bearerAuth: [] }],
-      parameters: [
-        conferenceIdParameter,
-        hallIdParameter,
-      ],
+      parameters: [conferenceIdParameter, hallIdParameter],
       responses: {
         200: {
           description: "Hall deleted successfully.",

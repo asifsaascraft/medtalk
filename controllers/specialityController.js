@@ -24,9 +24,100 @@ import {
   deleteCacheByPattern,
 } from "../utils/redisCache.js";
 
+
+
+const slugify = (value) => {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+};
+
+// Generate unique speciality slug.
+const generateUniqueSpecialitySlug = async (
+  specialityName,
+  excludeId = null,
+) => {
+  const baseSlug = slugify(specialityName);
+
+  if (!baseSlug) {
+    throw new Error("Unable to generate speciality slug.");
+  }
+
+  let slug = baseSlug;
+  let counter = 2;
+
+  while (true) {
+    const query = { slug };
+
+    if (excludeId) {
+      query._id = { $ne: excludeId };
+    }
+
+    const existingSpeciality = await Speciality.exists(query);
+
+    if (!existingSpeciality) {
+      return slug;
+    }
+
+    slug = `${baseSlug}-${counter}`;
+    counter += 1;
+  }
+};
+
+// Resolve speciality using ObjectId or slug.
+const getSpecialityLookup = (req) => {
+  const { id, slug } = req.params;
+
+  // Existing ObjectId API.
+  if (id !== undefined) {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return {
+        error: "Invalid speciality ID.",
+      };
+    }
+
+    return {
+      query: { _id: id },
+      cacheIdentifier: id,
+    };
+  }
+
+  // New slug API.
+  if (typeof slug === "string" && slug.trim()) {
+    const normalizedSlug = slug.trim().toLowerCase();
+
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedSlug)) {
+      return {
+        error: "Invalid speciality slug.",
+      };
+    }
+
+    return {
+      query: { slug: normalizedSlug },
+      cacheIdentifier: `slug:${normalizedSlug}`,
+    };
+  }
+
+  return {
+    error: "Speciality identifier is required.",
+  };
+};
+
+// Clear speciality caches.
+const clearSpecialityCache = async () => {
+  await deleteCacheByPattern("specialities*");
+  await deleteCacheByPattern("speciality*");
+};
+
+
 //==================================================
 // Create Speciality (Admin Only)
 //==================================================
+
 
 export const createSpeciality = asyncHandler(async (req, res) => {
   const { specialityName } = req.body;
@@ -51,11 +142,14 @@ export const createSpeciality = asyncHandler(async (req, res) => {
     });
   }
 
+  const slug = await generateUniqueSpecialitySlug(trimmedName);
+
   const speciality = await Speciality.create({
     specialityName: trimmedName,
+    slug,
   });
 
-  await deleteCacheByPattern("specialities*");
+  await clearSpecialityCache();
 
   return successResponse(res, {
     statusCode: 201,
@@ -63,6 +157,7 @@ export const createSpeciality = asyncHandler(async (req, res) => {
     data: speciality,
   });
 });
+
 
 //==================================================
 // Get Specialities (Public)
@@ -203,17 +298,18 @@ export const getSpecialitiesAdmin = asyncHandler(async (req, res) => {
 // Get Speciality By ID (Admin Only)
 //==================================================
 
-export const getSpecialityById = asyncHandler(async (req, res) => {
-  const { id } = req.params;
 
-  if (!mongoose.Types.ObjectId.isValid(id)) {
+export const getSpecialityById = asyncHandler(async (req, res) => {
+  const { query, error, cacheIdentifier } = getSpecialityLookup(req);
+
+  if (error) {
     return errorResponse(res, {
       statusCode: 400,
-      message: "Invalid speciality ID.",
+      message: error,
     });
   }
 
-  const cacheKey = `speciality:${id}`;
+  const cacheKey = `speciality:${cacheIdentifier}`;
 
   const cachedData = await getCache(cacheKey);
 
@@ -224,7 +320,7 @@ export const getSpecialityById = asyncHandler(async (req, res) => {
     });
   }
 
-  const speciality = await Speciality.findById(id);
+  const speciality = await Speciality.findOne(query);
 
   if (!speciality) {
     return errorResponse(res, {
@@ -241,29 +337,34 @@ export const getSpecialityById = asyncHandler(async (req, res) => {
   });
 });
 
+
 //==================================================
 // Update Speciality (Admin Only)
 //==================================================
 
+
 export const updateSpeciality = asyncHandler(async (req, res) => {
-  const { id } = req.params;
+  const { query, error } = getSpecialityLookup(req);
   const { specialityName } = req.body;
 
-  if (!mongoose.Types.ObjectId.isValid(id)) {
+  if (error) {
     return errorResponse(res, {
       statusCode: 400,
-      message: "Invalid speciality ID.",
+      message: error,
     });
   }
 
-  if (!specialityName?.trim()) {
+  if (
+    typeof specialityName !== "string" ||
+    !specialityName.trim()
+  ) {
     return errorResponse(res, {
       statusCode: 400,
       message: "Speciality name is required.",
     });
   }
 
-  const speciality = await Speciality.findById(id);
+  const speciality = await Speciality.findOne(query);
 
   if (!speciality) {
     return errorResponse(res, {
@@ -276,7 +377,7 @@ export const updateSpeciality = asyncHandler(async (req, res) => {
 
   const existingSpeciality = await Speciality.findOne({
     specialityName: trimmedName,
-    _id: { $ne: id },
+    _id: { $ne: speciality._id },
   });
 
   if (existingSpeciality) {
@@ -286,12 +387,13 @@ export const updateSpeciality = asyncHandler(async (req, res) => {
     });
   }
 
+  // Update name only.
+  // Existing slug remains unchanged.
   speciality.specialityName = trimmedName;
 
   await speciality.save();
 
-  await deleteCacheByPattern("specialities*");
-  await deleteCacheByPattern("speciality*");
+  await clearSpecialityCache();
 
   return successResponse(res, {
     message: "Speciality updated successfully.",
@@ -299,22 +401,24 @@ export const updateSpeciality = asyncHandler(async (req, res) => {
   });
 });
 
+
 //==================================================
 // Delete Speciality (Admin Only)
 // Prevent Deletion If Users Are Registered
 //==================================================
 
-export const deleteSpeciality = asyncHandler(async (req, res) => {
-  const { id } = req.params;
 
-  if (!mongoose.Types.ObjectId.isValid(id)) {
+export const deleteSpeciality = asyncHandler(async (req, res) => {
+  const { query, error } = getSpecialityLookup(req);
+
+  if (error) {
     return errorResponse(res, {
       statusCode: 400,
-      message: "Invalid speciality ID.",
+      message: error,
     });
   }
 
-  const speciality = await Speciality.findById(id);
+  const speciality = await Speciality.findOne(query);
 
   if (!speciality) {
     return errorResponse(res, {
@@ -323,7 +427,7 @@ export const deleteSpeciality = asyncHandler(async (req, res) => {
     });
   }
 
-  // Check whether users are registered under this speciality
+  // Check whether users are registered under this speciality.
   const usersCount = await User.countDocuments({
     specialityId: speciality._id,
   });
@@ -337,10 +441,10 @@ export const deleteSpeciality = asyncHandler(async (req, res) => {
 
   await speciality.deleteOne();
 
-  await deleteCacheByPattern("specialities*");
-  await deleteCacheByPattern("speciality*");
+  await clearSpecialityCache();
 
   return successResponse(res, {
     message: "Speciality deleted successfully.",
   });
 });
+

@@ -42,6 +42,13 @@ const CouponSchema = new mongoose.Schema(
       index: true,
     },
 
+    slug: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: undefined,
+    },
+
     importedAt: {
       type: Date,
       default: Date.now,
@@ -66,6 +73,17 @@ CouponSchema.index(
   },
   {
     unique: true,
+  },
+);
+
+// Globally unique coupon slug
+CouponSchema.index(
+  { slug: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      slug: { $type: "string" },
+    },
   },
 );
 

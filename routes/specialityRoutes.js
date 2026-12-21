@@ -19,7 +19,7 @@ const router = express.Router();
 // Public Route
 //==================================================
 
-// User registration dropdown
+// User registration dropdown.
 router.get("/", getSpecialities);
 
 //==================================================
@@ -27,7 +27,7 @@ router.get("/", getSpecialities);
 //==================================================
 
 // Get all specialities with pagination, search,
-// filters, sorting and registered user counts
+// filters, sorting and registered user counts.
 router.get(
   "/admin",
   protect,
@@ -35,7 +35,7 @@ router.get(
   getSpecialitiesAdmin,
 );
 
-// Create
+// Create.
 router.post(
   "/",
   protect,
@@ -43,7 +43,35 @@ router.post(
   createSpeciality,
 );
 
-// Get By ID
+//==================================================
+// Admin: Get / Update / Delete By Slug
+//==================================================
+
+router.get(
+  "/slug/:slug",
+  protect,
+  authorize("admin"),
+  getSpecialityById,
+);
+
+router.put(
+  "/slug/:slug",
+  protect,
+  authorize("admin"),
+  updateSpeciality,
+);
+
+router.delete(
+  "/slug/:slug",
+  protect,
+  authorize("admin"),
+  deleteSpeciality,
+);
+
+//==================================================
+// Admin: Get / Update / Delete By ID
+//==================================================
+
 router.get(
   "/:id",
   protect,
@@ -51,7 +79,6 @@ router.get(
   getSpecialityById,
 );
 
-// Update
 router.put(
   "/:id",
   protect,
@@ -59,7 +86,6 @@ router.put(
   updateSpeciality,
 );
 
-// Delete
 router.delete(
   "/:id",
   protect,

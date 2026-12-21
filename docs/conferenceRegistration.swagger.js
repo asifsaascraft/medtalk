@@ -1,4 +1,3 @@
-
 const conferenceRegistrationPaths = {
   "/conference-registrations/{conferenceId}/validate-coupon": {
     post: {
@@ -109,8 +108,7 @@ const conferenceRegistrationPaths = {
       },
       responses: {
         201: {
-          description:
-            "Free or Restricted conference registration completed.",
+          description: "Free or Restricted conference registration completed.",
           content: {
             "application/json": {
               schema: {
@@ -188,8 +186,7 @@ const conferenceRegistrationPaths = {
               },
               example: {
                 success: true,
-                message:
-                  "Your conference registrations fetched successfully.",
+                message: "Your conference registrations fetched successfully.",
                 data: [
                   {
                     _id: "672d12345678901234567890",
@@ -339,12 +336,7 @@ const conferenceRegistrationPaths = {
           in: "query",
           schema: {
             type: "string",
-            enum: [
-              "PendingPayment",
-              "Confirmed",
-              "PaymentFailed",
-              "Cancelled",
-            ],
+            enum: ["PendingPayment", "Confirmed", "PaymentFailed", "Cancelled"],
           },
         },
         {
@@ -425,7 +417,6 @@ const conferenceRegistrationPaths = {
     },
   },
 
-
   //==================================================
   // ADMIN: GET CONFERENCE REGISTERED USERS (PAGINATED)
   //==================================================
@@ -481,12 +472,7 @@ const conferenceRegistrationPaths = {
           description: "Filter users by registration status.",
           schema: {
             type: "string",
-            enum: [
-              "PendingPayment",
-              "Confirmed",
-              "PaymentFailed",
-              "Cancelled",
-            ],
+            enum: ["PendingPayment", "Confirmed", "PaymentFailed", "Cancelled"],
             example: "Confirmed",
           },
         },
@@ -507,8 +493,7 @@ const conferenceRegistrationPaths = {
           content: {
             "application/json": {
               schema: {
-                $ref:
-                  "#/components/schemas/ConferenceRegisteredUsersPaginatedResponse",
+                $ref: "#/components/schemas/ConferenceRegisteredUsersPaginatedResponse",
               },
             },
           },
@@ -566,12 +551,7 @@ const conferenceRegistrationPaths = {
           description: "Filter users by registration status.",
           schema: {
             type: "string",
-            enum: [
-              "PendingPayment",
-              "Confirmed",
-              "PaymentFailed",
-              "Cancelled",
-            ],
+            enum: ["PendingPayment", "Confirmed", "PaymentFailed", "Cancelled"],
             example: "Confirmed",
           },
         },
@@ -592,8 +572,7 @@ const conferenceRegistrationPaths = {
           content: {
             "application/json": {
               schema: {
-                $ref:
-                  "#/components/schemas/ConferenceRegisteredUsersListResponse",
+                $ref: "#/components/schemas/ConferenceRegisteredUsersListResponse",
               },
             },
           },
@@ -620,7 +599,6 @@ const conferenceRegistrationPaths = {
       },
     },
   },
-
 
   "/conference-registrations/{registrationId}": {
     get: {
@@ -730,6 +708,182 @@ const conferenceRegistrationPaths = {
         400: {
           description:
             "Invalid status, paid payment not verified, paid registration not refunded, or registration already cancelled.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/ErrorResponse",
+              },
+            },
+          },
+        },
+        401: {
+          description: "Authentication required.",
+        },
+        403: {
+          description: "Admin access required.",
+        },
+        404: {
+          description: "Registration not found.",
+        },
+      },
+    },
+  },
+  "/conference-registrations/my/slug/{slug}": {
+    get: {
+      tags: ["Conference Registration"],
+      summary: "Get My Registration By Slug",
+      description:
+        "Returns a specific conference registration belonging to the authenticated user using its unique registration slug.",
+      security: [{ bearerAuth: [] }],
+      parameters: [
+        {
+          name: "slug",
+          in: "path",
+          required: true,
+          description: "Unique slug of the conference registration.",
+          schema: {
+            type: "string",
+            example: "mt-1765000000000-a1b2c3",
+          },
+        },
+      ],
+      responses: {
+        200: {
+          description: "Registration fetched successfully.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/RegistrationSuccessResponse",
+              },
+            },
+          },
+        },
+        400: {
+          description: "Invalid registration slug.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/ErrorResponse",
+              },
+            },
+          },
+        },
+        401: {
+          description: "Authentication required.",
+        },
+        404: {
+          description: "Registration not found.",
+        },
+      },
+    },
+  },
+  "/conference-registrations/slug/{slug}": {
+    get: {
+      tags: ["Admin - Conference Registrations"],
+      summary: "Get Registration By Slug",
+      description:
+        "Admin-only endpoint. Returns one conference registration using its unique slug, with populated conference, user and coupon details.",
+      security: [{ bearerAuth: [] }],
+      parameters: [
+        {
+          name: "slug",
+          in: "path",
+          required: true,
+          description: "Unique slug of the conference registration.",
+          schema: {
+            type: "string",
+            example: "mt-1765000000000-a1b2c3",
+          },
+        },
+      ],
+      responses: {
+        200: {
+          description: "Registration fetched successfully.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/RegistrationSuccessResponse",
+              },
+            },
+          },
+        },
+        400: {
+          description: "Invalid registration slug.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/ErrorResponse",
+              },
+            },
+          },
+        },
+        401: {
+          description: "Authentication required.",
+        },
+        403: {
+          description: "Admin access required.",
+        },
+        404: {
+          description: "Registration not found.",
+        },
+      },
+    },
+  },
+  "/conference-registrations/slug/{slug}/status": {
+    patch: {
+      tags: ["Admin - Conference Registrations"],
+      summary: "Update Registration Status By Slug",
+      description:
+        "Admin can confirm eligible registrations or cancel a registration using its unique slug. Existing payment restrictions remain applicable.",
+      security: [{ bearerAuth: [] }],
+      parameters: [
+        {
+          name: "slug",
+          in: "path",
+          required: true,
+          description: "Unique slug of the conference registration.",
+          schema: {
+            type: "string",
+            example: "mt-1765000000000-a1b2c3",
+          },
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              type: "object",
+              required: ["registrationStatus"],
+              properties: {
+                registrationStatus: {
+                  type: "string",
+                  enum: ["Confirmed", "Cancelled"],
+                  example: "Cancelled",
+                },
+                adminRemarks: {
+                  type: "string",
+                  maxLength: 1000,
+                  example: "Cancelled after admin review.",
+                },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: "Registration status updated successfully.",
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/RegistrationSuccessResponse",
+              },
+            },
+          },
+        },
+        400: {
+          description: "Invalid slug or registration status update.",
           content: {
             "application/json": {
               schema: {

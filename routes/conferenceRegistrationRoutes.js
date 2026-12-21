@@ -42,6 +42,9 @@ router.post(
 // Get current user's registrations.
 router.get("/my", authorize("user"), getMyRegistrations);
 
+// Get current user's registration by slug.
+router.get("/my/slug/:slug", authorize("user"), getMyRegistrationById);
+
 // Get current user's registration by ID.
 router.get("/my/:registrationId", authorize("user"), getMyRegistrationById);
 
@@ -67,6 +70,16 @@ router.get(
   "/conference/:conferenceId/users/all",
   authorize("admin"),
   getAllConferenceRegisteredUsers,
+);
+
+// Get registration details by slug.
+router.get("/slug/:slug", authorize("admin"), getRegistrationById);
+
+// Update registration status by slug.
+router.patch(
+  "/slug/:slug/status",
+  authorize("admin"),
+  updateRegistrationStatus,
 );
 
 // Get registration details.

@@ -15,6 +15,14 @@ const UserSchema = new mongoose.Schema(
       maxlength: 100,
     },
 
+    // Public URL identifier.
+    // Generated automatically by the backend.
+    slug: {
+      type: String,
+      lowercase: true,
+      trim: true,
+    },
+
     email: {
       type: String,
       required: [true, "Email is required."],
@@ -209,6 +217,17 @@ const UserSchema = new mongoose.Schema(
 //==============================
 // Indexes
 //==============================
+
+// Unique public slug.
+// Sparse allows existing documents without a slug
+// until the migration is completed.
+UserSchema.index(
+  { slug: 1 },
+  {
+    unique: true,
+    sparse: true,
+  },
+);
 
 // Only one admin account can exist.
 

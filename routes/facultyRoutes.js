@@ -1,10 +1,10 @@
-
 import express from "express";
 
 import {
   createFaculty,
   getFaculties,
   getFacultyById,
+  getFacultyBySlug,
   updateFaculty,
   deleteFaculty,
 } from "../controllers/facultyController.js";
@@ -35,6 +35,38 @@ router.get(
   getFaculties,
 );
 
+//==================================================
+// Faculty By Slug
+//==================================================
+
+// Get Faculty By Slug
+router.get(
+  "/slug/:slug",
+  protect,
+  authorize("admin"),
+  getFacultyBySlug,
+);
+
+// Update Faculty By Slug
+router.put(
+  "/slug/:slug",
+  protect,
+  authorize("admin"),
+  updateFaculty,
+);
+
+// Delete Faculty By Slug
+router.delete(
+  "/slug/:slug",
+  protect,
+  authorize("admin"),
+  deleteFaculty,
+);
+
+//==================================================
+// Faculty By ID
+//==================================================
+
 // Get Faculty By ID
 router.get(
   "/:id",
@@ -43,7 +75,7 @@ router.get(
   getFacultyById,
 );
 
-// Update Faculty
+// Update Faculty By ID
 router.put(
   "/:id",
   protect,
@@ -51,7 +83,7 @@ router.put(
   updateFaculty,
 );
 
-// Delete Faculty
+// Delete Faculty By ID
 router.delete(
   "/:id",
   protect,
