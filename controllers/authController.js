@@ -455,16 +455,16 @@ export const registerUser = asyncHandler(async (req, res) => {
   try {
     const slug = await generateUniqueUserSlug(fullName.trim());
 
-const user = await User.create({
-  fullName: fullName.trim(),
-  slug,
-  email,
-  mobile,
-  affiliation,
-  specialityId,
-  role: "user",
-  status: "active",
-});
+    const user = await User.create({
+      fullName: fullName.trim(),
+      slug,
+      email,
+      mobile,
+      affiliation,
+      specialityId,
+      role: "user",
+      status: "active",
+    });
 
     return successResponse(res, {
       statusCode: 201,
@@ -520,8 +520,22 @@ const sendUserLoginOtp = async ({ identifier, channel, req, res }) => {
 
   const user = await User.findOne(query);
 
-  // Generic response helps avoid exposing registered accounts.
-  if (!user || user.status !== "active") {
+  // Check whether the account exists.
+  if (!user) {
+    if (channel === "email") {
+      return errorResponse(res, {
+        statusCode: 404,
+        message: "Email address is not registered. Please register first.",
+      });
+    }
+
+    return successResponse(res, {
+      message: `If an active account exists, an OTP will be sent to the registered ${channel}.`,
+    });
+  }
+
+  // Keep inactive-account handling unchanged.
+  if (user.status !== "active") {
     return successResponse(res, {
       message: `If an active account exists, an OTP will be sent to the registered ${channel}.`,
     });

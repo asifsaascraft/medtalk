@@ -367,10 +367,12 @@ const authPaths = {
       requestBody: jsonRequest("SendEmailOtpRequest", sendEmailOtpExample),
 
       responses: {
-        200: response(
-          "OTP request processed. If an active account exists, an OTP will be sent.",
-        ),
+        200: response("OTP sent successfully to the registered email address."),
         400: response("Invalid or missing email address.", "AuthErrorResponse"),
+        404: response(
+          "Email address is not registered. Please register first.",
+          "AuthErrorResponse",
+        ),
         429: response(
           "OTP request cooldown or OTP lock limit reached.",
           "AuthErrorResponse",
