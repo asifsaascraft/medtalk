@@ -22,6 +22,7 @@ import couponRoutes from "./routes/couponRoutes.js";
 
 import conferenceRegistrationRoutes from "./routes/conferenceRegistrationRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
+import questionRoutes from "./routes/questionRoutes.js";
 
 import {
   cashfreeWebhook,
@@ -154,6 +155,7 @@ app.use("/api/conferences/:conferenceId/halls", hallRoutes);
 app.use("/api/conferences/:conferenceId/coupons", couponRoutes);
 app.use("/api/conference-registrations", conferenceRegistrationRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/questions", questionRoutes);
 
 // 404 Route
 app.use((req, res) => {

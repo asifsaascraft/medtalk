@@ -1247,62 +1247,76 @@ export const schemas = {
     },
   },
 
-  Hall: {
-    type: "object",
-    properties: {
-      _id: {
-        type: "string",
-        example: "672b12345678901234567890",
-      },
-      conferenceId: {
-        oneOf: [
-          {
-            type: "string",
-            example: "672a12345678901234567890",
-          },
-          {
-            type: "object",
-            properties: {
-              _id: {
-                type: "string",
-              },
-              conferenceName: {
-                type: "string",
-              },
+Hall: {
+  type: "object",
+  properties: {
+    _id: {
+      type: "string",
+      example: "672b12345678901234567890",
+    },
+
+    conferenceId: {
+      oneOf: [
+        {
+          type: "string",
+          example: "672a12345678901234567890",
+        },
+        {
+          type: "object",
+          properties: {
+            _id: {
+              type: "string",
+            },
+            conferenceName: {
+              type: "string",
             },
           },
-        ],
-      },
-      hallName: {
-        type: "string",
-        example: "Main Auditorium",
-      },
-      slug: {
-        type: "string",
-        example: "main-auditorium",
-        description:
-          "Unique URL-friendly identifier for the Hall within its Conference.",
-      },
-      streamLink: {
-        type: "string",
-        format: "uri",
-        example: "https://example.com/live-stream",
-      },
-      status: {
-        type: "string",
-        enum: ["Active", "Inactive"],
-        example: "Active",
-      },
-      createdAt: {
-        type: "string",
-        format: "date-time",
-      },
-      updatedAt: {
-        type: "string",
-        format: "date-time",
-      },
+        },
+      ],
+    },
+
+    hallName: {
+      type: "string",
+      example: "Main Auditorium",
+    },
+
+    slug: {
+      type: "string",
+      example: "main-auditorium",
+      description:
+        "Unique URL-friendly identifier for the Hall within its Conference.",
+    },
+
+    streamLink: {
+      type: "string",
+      format: "uri",
+      example: "https://example.com/live-stream",
+    },
+
+    videoThumbnail: {
+      type: "string",
+      format: "uri",
+      example:
+        "https://bucket.s3.ap-south-1.amazonaws.com/conferences/halls/thumbnails/example.jpg",
+    },
+
+    status: {
+      type: "string",
+      enum: ["Active", "Inactive"],
+      example: "Active",
+    },
+
+    createdAt: {
+      type: "string",
+      format: "date-time",
+    },
+
+    updatedAt: {
+      type: "string",
+      format: "date-time",
     },
   },
+},
 
   //==================================================
   // Registered Conference Details Response
@@ -1595,51 +1609,69 @@ export const schemas = {
     },
   },
 
-  CreateHallRequest: {
-    type: "object",
-    required: ["hallName", "streamLink"],
-    properties: {
-      hallName: {
-        type: "string",
-        minLength: 2,
-        maxLength: 100,
-        example: "Main Auditorium",
-      },
-      streamLink: {
-        type: "string",
-        format: "uri",
-        example: "https://example.com/live-stream",
-      },
-      status: {
-        type: "string",
-        enum: ["Active", "Inactive"],
-        default: "Active",
-      },
+CreateHallRequest: {
+  type: "object",
+  required: ["hallName", "streamLink", "videoThumbnail"],
+  properties: {
+    hallName: {
+      type: "string",
+      minLength: 2,
+      maxLength: 100,
+      example: "Main Auditorium",
     },
-  },
 
-  UpdateHallRequest: {
-    type: "object",
-    minProperties: 1,
-    properties: {
-      hallName: {
-        type: "string",
-        minLength: 2,
-        maxLength: 100,
-        example: "Updated Main Auditorium",
-      },
-      streamLink: {
-        type: "string",
-        format: "uri",
-        example: "https://example.com/new-live-stream",
-      },
-      status: {
-        type: "string",
-        enum: ["Active", "Inactive"],
-        example: "Inactive",
-      },
+    streamLink: {
+      type: "string",
+      format: "uri",
+      example: "https://example.com/live-stream",
+    },
+
+    videoThumbnail: {
+      type: "string",
+      format: "binary",
+      description:
+        "Hall video thumbnail image. JPG, JPEG, PNG or WEBP. Maximum size 5MB.",
+    },
+
+    status: {
+      type: "string",
+      enum: ["Active", "Inactive"],
+      default: "Active",
     },
   },
+},
+
+UpdateHallRequest: {
+  type: "object",
+  minProperties: 1,
+  properties: {
+    hallName: {
+      type: "string",
+      minLength: 2,
+      maxLength: 100,
+      example: "Updated Main Auditorium",
+    },
+
+    streamLink: {
+      type: "string",
+      format: "uri",
+      example: "https://example.com/new-live-stream",
+    },
+
+    videoThumbnail: {
+      type: "string",
+      format: "binary",
+      description:
+        "Optional replacement thumbnail. JPG, JPEG, PNG or WEBP. Maximum size 5MB.",
+    },
+
+    status: {
+      type: "string",
+      enum: ["Active", "Inactive"],
+      example: "Inactive",
+    },
+  },
+},
 
   HallResponse: {
     type: "object",
@@ -2363,6 +2395,132 @@ export const schemas = {
       data: {
         nullable: true,
         example: null,
+      },
+    },
+  },
+
+  //==================================================
+  // Question Schemas
+  //==================================================
+
+  AskQuestionRequest: {
+    type: "object",
+    required: ["question"],
+    additionalProperties: false,
+    properties: {
+      question: {
+        type: "string",
+        minLength: 3,
+        maxLength: 2000,
+        example: "Will the recorded session be available after the conference?",
+      },
+    },
+  },
+
+  Question: {
+    type: "object",
+    properties: {
+      _id: {
+        type: "string",
+        example: "672c12345678901234567890",
+      },
+
+      slug: {
+        type: "string",
+        example: "question-672c12345678901234567890",
+      },
+
+      conferenceId: {
+        type: "object",
+        properties: {
+          _id: { type: "string" },
+          conferenceName: { type: "string" },
+          slug: { type: "string" },
+        },
+      },
+
+      hallId: {
+        type: "object",
+        properties: {
+          _id: { type: "string" },
+          hallName: { type: "string" },
+          slug: { type: "string" },
+        },
+      },
+
+      userId: {
+        type: "object",
+        properties: {
+          _id: { type: "string" },
+          fullName: {
+            type: "string",
+            example: "Rahul Sharma",
+          },
+        },
+      },
+
+      question: {
+        type: "string",
+        example: "Will the recorded session be available?",
+      },
+
+      createdAt: {
+        type: "string",
+        format: "date-time",
+      },
+
+      updatedAt: {
+        type: "string",
+        format: "date-time",
+      },
+    },
+  },
+
+  QuestionSuccessResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+        example: "Question submitted successfully.",
+      },
+      data: {
+        $ref: "#/components/schemas/Question",
+      },
+    },
+  },
+
+  QuestionListResponse: {
+    type: "object",
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+      message: {
+        type: "string",
+      },
+      data: {
+        type: "array",
+        items: {
+          $ref: "#/components/schemas/Question",
+        },
+      },
+      pagination: {
+        type: "object",
+        properties: {
+          page: { type: "integer" },
+          limit: { type: "integer" },
+          total: { type: "integer" },
+          totalPages: { type: "integer" },
+          from: { type: "integer" },
+          to: { type: "integer" },
+          hasPreviousPage: { type: "boolean" },
+          hasNextPage: { type: "boolean" },
+        },
       },
     },
   },

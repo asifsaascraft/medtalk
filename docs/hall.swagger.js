@@ -110,14 +110,14 @@ const hallPaths = {
       requestBody: {
         required: true,
         content: {
-          "application/json": {
+          "multipart/form-data": {
             schema: {
               $ref: "#/components/schemas/CreateHallRequest",
             },
-            example: {
-              hallName: "Main Auditorium",
-              streamLink: "https://example.com/live-stream",
-              status: "Active",
+            encoding: {
+              videoThumbnail: {
+                contentType: "image/jpeg, image/png, image/webp",
+              },
             },
           },
         },
@@ -327,7 +327,7 @@ const hallPaths = {
       requestBody: {
         required: true,
         content: {
-          "application/json": {
+          "multipart/form-data": {
             schema: {
               $ref: "#/components/schemas/UpdateHallRequest",
             },

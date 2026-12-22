@@ -7,6 +7,7 @@ import hallPaths from "./hall.swagger.js";
 import couponPaths from "./coupon.swagger.js";
 import conferenceRegistrationPaths from "./conferenceRegistration.swagger.js";
 import paymentPaths from "./payment.swagger.js";
+import questionPaths from "./question.swagger.js";
 
 const paths = {
   ...specialityPaths,
@@ -18,6 +19,7 @@ const paths = {
   ...couponPaths,
   ...conferenceRegistrationPaths,
   ...paymentPaths,
+  ...questionPaths,
 };
 
 export default paths;

@@ -130,3 +130,8 @@ export const updateProfileExample = {
   language: "en",
   timezone: "Asia/Kolkata",
 };
+
+// Add this export to your existing docs/examples.js file.
+export const askQuestionExample = {
+  question: "Will the recorded session be available after the conference?",
+};

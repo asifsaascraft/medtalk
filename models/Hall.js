@@ -41,6 +41,12 @@ const HallSchema = new mongoose.Schema(
       },
     },
 
+    videoThumbnail: {
+      type: String,
+      required: [true, "Thumbnail is required."],
+      trim: true,
+    },
+
     status: {
       type: String,
       enum: {
@@ -63,7 +69,6 @@ HallSchema.index(
 );
 
 // Prevent duplicate slugs inside the same conference.
-// Partial index allows existing documents without slugs.
 HallSchema.index(
   { conferenceId: 1, slug: 1 },
   {

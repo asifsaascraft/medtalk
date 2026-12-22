@@ -76,6 +76,19 @@ const options = {
         description:
           "Cashfree payment order creation, verification, webhook and payment details.",
       },
+      {
+        name: "Questions - User",
+        description: "Submit questions and view logged-in user's questions.",
+      },
+      {
+        name: "Questions - Public",
+        description: "View publicly available conference and hall questions.",
+      },
+      {
+        name: "Questions - Admin",
+        description:
+          "Admin APIs to view conference-wise and hall-wise questions.",
+      },
     ],
 
     components: {
