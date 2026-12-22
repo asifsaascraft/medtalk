@@ -331,32 +331,9 @@ const hallPaths = {
             schema: {
               $ref: "#/components/schemas/UpdateHallRequest",
             },
-            examples: {
-              updateName: {
-                summary: "Update Hall Name",
-                value: {
-                  hallName: "Updated Main Auditorium",
-                },
-              },
-              updateStreamLink: {
-                summary: "Update Stream Link",
-                value: {
-                  streamLink: "https://example.com/new-live-stream",
-                },
-              },
-              updateStatus: {
-                summary: "Update Status",
-                value: {
-                  status: "Inactive",
-                },
-              },
-              updateAll: {
-                summary: "Update Multiple Fields",
-                value: {
-                  hallName: "Updated Main Auditorium",
-                  streamLink: "https://example.com/new-live-stream",
-                  status: "Active",
-                },
+            encoding: {
+              videoThumbnail: {
+                contentType: "image/jpeg, image/png, image/webp",
               },
             },
           },
@@ -463,44 +440,21 @@ const hallPaths = {
         "Updates hallName, streamLink or status. All fields are optional. conferenceId must not be sent in the request body.",
       security: [{ bearerAuth: [] }],
       parameters: [conferenceIdParameter, hallIdParameter],
-      requestBody: {
-        required: true,
-        content: {
-          "application/json": {
-            schema: {
-              $ref: "#/components/schemas/UpdateHallRequest",
-            },
-            examples: {
-              updateName: {
-                summary: "Update Hall Name",
-                value: {
-                  hallName: "Updated Main Auditorium",
-                },
-              },
-              updateStreamLink: {
-                summary: "Update Stream Link",
-                value: {
-                  streamLink: "https://example.com/new-live-stream",
-                },
-              },
-              updateStatus: {
-                summary: "Update Status",
-                value: {
-                  status: "Inactive",
-                },
-              },
-              updateAll: {
-                summary: "Update Multiple Fields",
-                value: {
-                  hallName: "Updated Main Auditorium",
-                  streamLink: "https://example.com/new-live-stream",
-                  status: "Active",
-                },
-              },
-            },
-          },
+requestBody: {
+  required: true,
+  content: {
+    "multipart/form-data": {
+      schema: {
+        $ref: "#/components/schemas/UpdateHallRequest",
+      },
+      encoding: {
+        videoThumbnail: {
+          contentType: "image/jpeg, image/png, image/webp",
         },
       },
+    },
+  },
+},
       responses: {
         200: {
           description: "Hall updated successfully.",
