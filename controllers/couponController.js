@@ -7,10 +7,7 @@ import Conference from "../models/Conference.js";
 
 import asyncHandler from "../utils/asyncHandler.js";
 
-import {
-  successResponse,
-  errorResponse,
-} from "../utils/response.js";
+import { successResponse, errorResponse } from "../utils/response.js";
 
 import generateCouponCode from "../utils/generateCouponCode.js";
 
@@ -36,6 +33,28 @@ const generateUniqueCouponSlug = async (couponCode) => {
   let counter = 2;
 
   while (await Coupon.exists({ slug })) {
+    slug = `${baseSlug}-${counter}`;
+    counter++;
+  }
+
+  return slug;
+};
+
+//==================================================
+// USER SLUG HELPERS
+//==================================================
+
+const generateUniqueUserSlug = async (fullName) => {
+  const baseSlug = slugify(fullName);
+
+  if (!baseSlug) {
+    throw new Error("Unable to generate user slug.");
+  }
+
+  let slug = baseSlug;
+  let counter = 2;
+
+  while (await User.exists({ slug })) {
     slug = `${baseSlug}-${counter}`;
     counter++;
   }
@@ -105,11 +124,9 @@ export const importCoupons = asyncHandler(async (req, res) => {
   // Validators
   //==================================================
 
-  const isValidEmail = (email) =>
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
-  const isValidMobile = (mobile) =>
-    /^[6-9]\d{9}$/.test(mobile);
+  const isValidMobile = (mobile) => /^[6-9]\d{9}$/.test(mobile);
 
   //==================================================
   // Normalize And Validate Rows
@@ -122,35 +139,18 @@ export const importCoupons = asyncHandler(async (req, res) => {
   for (let index = 0; index < rows.length; index++) {
     const row = rows[index];
 
-    const fullName = (
-      row.name ||
-      row.Name ||
-      row.NAME
-    )
-      ?.toString()
-      ?.trim();
+    const fullName = (row.name || row.Name || row.NAME)?.toString()?.trim();
 
-    const email = (
-      row.email ||
-      row.Email ||
-      row.EMAIL
-    )
+    const email = (row.email || row.Email || row.EMAIL)
       ?.toString()
       ?.trim()
       ?.toLowerCase();
 
-    const mobileRaw = (
-      row.mobile ||
-      row.Mobile ||
-      row.MOBILE
-    )
+    const mobileRaw = (row.mobile || row.Mobile || row.MOBILE)
       ?.toString()
       ?.trim();
 
-    const mobile =
-      mobileRaw && isValidMobile(mobileRaw)
-        ? mobileRaw
-        : null;
+    const mobile = mobileRaw && isValidMobile(mobileRaw) ? mobileRaw : null;
 
     if (!fullName) {
       skippedCount++;
@@ -236,10 +236,13 @@ export const importCoupons = asyncHandler(async (req, res) => {
 
   for (const row of validRows) {
     if (!userMap.has(row.email)) {
+      const slug = await generateUniqueUserSlug(row.fullName);
+
       userBulkOperations.push({
         insertOne: {
           document: {
             fullName: row.fullName,
+            slug,
             email: row.email,
             mobile: row.mobile,
             affiliation: "Coupon Import",
@@ -287,9 +290,7 @@ export const importCoupons = asyncHandler(async (req, res) => {
     },
   }).select("email");
 
-  const couponEmailSet = new Set(
-    existingCoupons.map((coupon) => coupon.email),
-  );
+  const couponEmailSet = new Set(existingCoupons.map((coupon) => coupon.email));
 
   //==================================================
   // Prepare Coupon Insert Operations
