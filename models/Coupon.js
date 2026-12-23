@@ -49,6 +49,11 @@ const CouponSchema = new mongoose.Schema(
       default: undefined,
     },
 
+    couponExpiryDate: {
+      type: Date,
+      default: null,
+    },
+
     importedAt: {
       type: Date,
       default: Date.now,
@@ -94,8 +99,6 @@ CouponSchema.set("toJSON", {
   },
 });
 
-const Coupon =
-  mongoose.models.Coupon ||
-  mongoose.model("Coupon", CouponSchema);
+const Coupon = mongoose.models.Coupon || mongoose.model("Coupon", CouponSchema);
 
 export default Coupon;

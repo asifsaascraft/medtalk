@@ -10,6 +10,7 @@ import {
   getCoupons,
   getCouponById,
   getCouponBySlug,
+  updateCouponExpiryDate,
   deleteCoupon,
   deleteCouponBySlug,
 } from "../controllers/couponController.js";
@@ -53,6 +54,16 @@ router
   .route("/slug/:slug")
   .get(getCouponBySlug)
   .delete(deleteCouponBySlug);
+
+//==================================================
+// UPDATE COUPON EXPIRY DATE
+// PATCH /api/conferences/:conferenceId/coupons/:couponId/expiry-date
+//==================================================
+
+router.patch(
+  "/:couponId/expiry-date",
+  updateCouponExpiryDate,
+);
 
 //==================================================
 // GET / DELETE COUPON BY ID

@@ -67,12 +67,52 @@ const isValidSlug = (slug) => {
 };
 
 //==================================================
+// COUPON EXPIRY DATE HELPER
+//==================================================
+
+const parseCouponExpiryDate = (value) => {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const dateString = value.trim();
+
+  // Accept only YYYY-MM-DD format.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+    return null;
+  }
+
+  const date = new Date(`${dateString}T00:00:00.000Z`);
+
+  // Validate the actual calendar date.
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.toISOString().slice(0, 10) !== dateString
+  ) {
+    return null;
+  }
+
+  return date;
+};
+
+//==================================================
 // IMPORT COUPONS
 // POST /api/conferences/:conferenceId/coupons/import
 //==================================================
 
 export const importCoupons = asyncHandler(async (req, res) => {
   const { conferenceId } = req.params;
+
+  const couponExpiryDateValue = req.body?.couponExpiryDate;
+
+  const couponExpiryDate = parseCouponExpiryDate(couponExpiryDateValue);
+
+  if (!couponExpiryDate) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Valid coupon expiry date is required. Use YYYY-MM-DD format.",
+    });
+  }
 
   if (!mongoose.Types.ObjectId.isValid(conferenceId)) {
     return errorResponse(res, {
@@ -346,6 +386,8 @@ export const importCoupons = asyncHandler(async (req, res) => {
 
           slug,
 
+          couponExpiryDate,
+
           status: "Unused",
         },
       },
@@ -521,6 +563,86 @@ export const deleteCoupon = asyncHandler(async (req, res) => {
 
   return successResponse(res, {
     message: "Coupon deleted successfully.",
+  });
+});
+
+//==================================================
+// UPDATE COUPON EXPIRY DATE
+// PATCH /api/conferences/:conferenceId/coupons/:couponId/expiry-date
+//==================================================
+
+export const updateCouponExpiryDate = asyncHandler(async (req, res) => {
+  const { conferenceId, couponId } = req.params;
+
+  if (!mongoose.Types.ObjectId.isValid(conferenceId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid conference ID.",
+    });
+  }
+
+  // Validate Coupon ID.
+  if (!mongoose.Types.ObjectId.isValid(couponId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid coupon ID.",
+    });
+  }
+
+  // Ensure couponExpiryDate is provided.
+  if (
+    !Object.prototype.hasOwnProperty.call(req.body ?? {}, "couponExpiryDate")
+  ) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Coupon expiry date is required.",
+    });
+  }
+
+  const expiryDateValue = req.body.couponExpiryDate;
+
+  let couponExpiryDate = null;
+
+  // Allow null to clear the existing expiry date.
+  if (expiryDateValue !== null) {
+    couponExpiryDate = parseCouponExpiryDate(expiryDateValue);
+
+    if (!couponExpiryDate) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid coupon expiry date. Use YYYY-MM-DD format.",
+      });
+    }
+  }
+
+  // Find and update only the specified coupon
+  // belonging to the specified conference.
+  const coupon = await Coupon.findOneAndUpdate(
+    {
+      _id: couponId,
+      conferenceId,
+    },
+    {
+      $set: {
+        couponExpiryDate,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    },
+  ).populate("userId", "fullName email mobile");
+
+  if (!coupon) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Coupon not found.",
+    });
+  }
+
+  return successResponse(res, {
+    message: "Coupon expiry date updated successfully.",
+    data: coupon,
   });
 });
 

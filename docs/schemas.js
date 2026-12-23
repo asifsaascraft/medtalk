@@ -1247,76 +1247,76 @@ export const schemas = {
     },
   },
 
-Hall: {
-  type: "object",
-  properties: {
-    _id: {
-      type: "string",
-      example: "672b12345678901234567890",
-    },
+  Hall: {
+    type: "object",
+    properties: {
+      _id: {
+        type: "string",
+        example: "672b12345678901234567890",
+      },
 
-    conferenceId: {
-      oneOf: [
-        {
-          type: "string",
-          example: "672a12345678901234567890",
-        },
-        {
-          type: "object",
-          properties: {
-            _id: {
-              type: "string",
-            },
-            conferenceName: {
-              type: "string",
+      conferenceId: {
+        oneOf: [
+          {
+            type: "string",
+            example: "672a12345678901234567890",
+          },
+          {
+            type: "object",
+            properties: {
+              _id: {
+                type: "string",
+              },
+              conferenceName: {
+                type: "string",
+              },
             },
           },
-        },
-      ],
-    },
+        ],
+      },
 
-    hallName: {
-      type: "string",
-      example: "Main Auditorium",
-    },
+      hallName: {
+        type: "string",
+        example: "Main Auditorium",
+      },
 
-    slug: {
-      type: "string",
-      example: "main-auditorium",
-      description:
-        "Unique URL-friendly identifier for the Hall within its Conference.",
-    },
+      slug: {
+        type: "string",
+        example: "main-auditorium",
+        description:
+          "Unique URL-friendly identifier for the Hall within its Conference.",
+      },
 
-    streamLink: {
-      type: "string",
-      format: "uri",
-      example: "https://example.com/live-stream",
-    },
+      streamLink: {
+        type: "string",
+        format: "uri",
+        example: "https://example.com/live-stream",
+      },
 
-    videoThumbnail: {
-      type: "string",
-      format: "uri",
-      example:
-        "https://bucket.s3.ap-south-1.amazonaws.com/conferences/halls/thumbnails/example.jpg",
-    },
+      videoThumbnail: {
+        type: "string",
+        format: "uri",
+        example:
+          "https://bucket.s3.ap-south-1.amazonaws.com/conferences/halls/thumbnails/example.jpg",
+      },
 
-    status: {
-      type: "string",
-      enum: ["Active", "Inactive"],
-      example: "Active",
-    },
+      status: {
+        type: "string",
+        enum: ["Active", "Inactive"],
+        example: "Active",
+      },
 
-    createdAt: {
-      type: "string",
-      format: "date-time",
-    },
+      createdAt: {
+        type: "string",
+        format: "date-time",
+      },
 
-    updatedAt: {
-      type: "string",
-      format: "date-time",
+      updatedAt: {
+        type: "string",
+        format: "date-time",
+      },
     },
   },
-},
 
   //==================================================
   // Registered Conference Details Response
@@ -1591,6 +1591,14 @@ Hall: {
         format: "date-time",
       },
 
+      couponExpiryDate: {
+        type: "string",
+        format: "date-time",
+        nullable: true,
+        example: "2027-12-31T00:00:00.000Z",
+        description: "Expiry date assigned to the coupon by the Admin.",
+      },
+
       status: {
         type: "string",
         enum: ["Unused", "Used", "Expired"],
@@ -1609,69 +1617,69 @@ Hall: {
     },
   },
 
-CreateHallRequest: {
-  type: "object",
-  required: ["hallName", "streamLink", "videoThumbnail"],
-  properties: {
-    hallName: {
-      type: "string",
-      minLength: 2,
-      maxLength: 100,
-      example: "Main Auditorium",
-    },
+  CreateHallRequest: {
+    type: "object",
+    required: ["hallName", "streamLink", "videoThumbnail"],
+    properties: {
+      hallName: {
+        type: "string",
+        minLength: 2,
+        maxLength: 100,
+        example: "Main Auditorium",
+      },
 
-    streamLink: {
-      type: "string",
-      format: "uri",
-      example: "https://example.com/live-stream",
-    },
+      streamLink: {
+        type: "string",
+        format: "uri",
+        example: "https://example.com/live-stream",
+      },
 
-    videoThumbnail: {
-      type: "string",
-      format: "binary",
-      description:
-        "Hall video thumbnail image. JPG, JPEG, PNG or WEBP. Maximum size 5MB.",
-    },
+      videoThumbnail: {
+        type: "string",
+        format: "binary",
+        description:
+          "Hall video thumbnail image. JPG, JPEG, PNG or WEBP. Maximum size 5MB.",
+      },
 
-    status: {
-      type: "string",
-      enum: ["Active", "Inactive"],
-      default: "Active",
+      status: {
+        type: "string",
+        enum: ["Active", "Inactive"],
+        default: "Active",
+      },
     },
   },
-},
 
-UpdateHallRequest: {
-  type: "object",
-  minProperties: 1,
-  properties: {
-    hallName: {
-      type: "string",
-      minLength: 2,
-      maxLength: 100,
-      example: "Updated Main Auditorium",
-    },
+  UpdateHallRequest: {
+    type: "object",
+    minProperties: 1,
+    properties: {
+      hallName: {
+        type: "string",
+        minLength: 2,
+        maxLength: 100,
+        example: "Updated Main Auditorium",
+      },
 
-    streamLink: {
-      type: "string",
-      format: "uri",
-      example: "https://example.com/new-live-stream",
-    },
+      streamLink: {
+        type: "string",
+        format: "uri",
+        example: "https://example.com/new-live-stream",
+      },
 
-    videoThumbnail: {
-      type: "string",
-      format: "binary",
-      description:
-        "Optional replacement thumbnail. JPG, JPEG, PNG or WEBP. Maximum size 5MB.",
-    },
+      videoThumbnail: {
+        type: "string",
+        format: "binary",
+        description:
+          "Optional replacement thumbnail. JPG, JPEG, PNG or WEBP. Maximum size 5MB.",
+      },
 
-    status: {
-      type: "string",
-      enum: ["Active", "Inactive"],
-      example: "Inactive",
+      status: {
+        type: "string",
+        enum: ["Active", "Inactive"],
+        example: "Inactive",
+      },
     },
   },
-},
 
   HallResponse: {
     type: "object",
@@ -1761,7 +1769,7 @@ UpdateHallRequest: {
   CouponImportRequest: {
     type: "object",
 
-    required: ["file"],
+    required: ["file", "couponExpiryDate"],
 
     properties: {
       file: {
@@ -1770,7 +1778,34 @@ UpdateHallRequest: {
         description:
           "Excel (.xlsx) or CSV file containing name, email and optional mobile columns.",
       },
+
+      couponExpiryDate: {
+        type: "string",
+        format: "date",
+        example: "2027-12-31",
+        description:
+          "Expiry date selected by the Admin. This date will be assigned to every newly imported coupon. It must be provided separately from the Excel or CSV file.",
+      },
     },
+  },
+
+  CouponExpiryDateUpdateRequest: {
+    type: "object",
+
+    required: ["couponExpiryDate"],
+
+    properties: {
+      couponExpiryDate: {
+        type: "string",
+        format: "date",
+        nullable: true,
+        example: "2027-12-31",
+        description:
+          "New coupon expiry date in YYYY-MM-DD format. Send null to remove the existing expiry date.",
+      },
+    },
+
+    additionalProperties: false,
   },
   CouponResponse: {
     type: "object",

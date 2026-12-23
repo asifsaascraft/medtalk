@@ -39,11 +39,29 @@ const populateRegistration = (query) => {
       "userId",
       "fullName email mobile affiliation specialityId profileImage",
     )
-    .populate("couponId", "couponCode status");
+    .populate("couponId", "couponCode status couponExpiryDate");
 };
 
 const validateObjectId = (id) => {
   return mongoose.Types.ObjectId.isValid(id);
+};
+
+//==================================================
+// Check Coupon Expiry
+//==================================================
+
+const isCouponExpired = (couponExpiryDate) => {
+  if (!couponExpiryDate) {
+    return false;
+  }
+
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+
+  const expiryDate = new Date(couponExpiryDate);
+  expiryDate.setUTCHours(0, 0, 0, 0);
+
+  return expiryDate < today;
 };
 
 const isValidSlug = (slug) => {
@@ -158,11 +176,19 @@ export const validateConferenceCoupon = asyncHandler(async (req, res) => {
     });
   }
 
+  if (coupon && isCouponExpired(coupon.couponExpiryDate)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "This coupon has expired.",
+    });
+  }
+
   return successResponse(res, {
     message: "Coupon is valid.",
     data: {
       valid: true,
       couponCode: coupon.couponCode,
+      couponExpiryDate: coupon.couponExpiryDate,
       conferenceId,
       conferenceName: conference.conferenceName,
       userId: req.user._id,
@@ -287,6 +313,13 @@ export const registerForConference = asyncHandler(async (req, res) => {
       couponCode: couponCode.trim().toUpperCase(),
       status: "Unused",
     });
+
+    if (coupon && isCouponExpired(coupon.couponExpiryDate)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "This coupon has expired.",
+      });
+    }
 
     if (!coupon) {
       return errorResponse(res, {

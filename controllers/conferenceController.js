@@ -212,6 +212,69 @@ const buildConferenceQuery = (req, extraQuery = {}) => {
 };
 
 //==================================================
+// Helper: Conference Status Priority Sorting
+//==================================================
+
+const getConferenceStatusSort = (sort = {}) => [
+  {
+    $addFields: {
+      dynamicStatus: {
+        $switch: {
+          branches: [
+            {
+              case: {
+                $and: [
+                  { $lte: ["$startDateTime", "$$NOW"] },
+                  { $gte: ["$endDateTime", "$$NOW"] },
+                ],
+              },
+              then: "Live",
+            },
+            {
+              case: { $gt: ["$startDateTime", "$$NOW"] },
+              then: "Upcoming",
+            },
+            {
+              case: { $lt: ["$endDateTime", "$$NOW"] },
+              then: "Past",
+            },
+          ],
+          default: "Past",
+        },
+      },
+    },
+  },
+  {
+    $addFields: {
+      statusOrder: {
+        $switch: {
+          branches: [
+            {
+              case: { $eq: ["$dynamicStatus", "Live"] },
+              then: 1,
+            },
+            {
+              case: { $eq: ["$dynamicStatus", "Upcoming"] },
+              then: 2,
+            },
+          ],
+          default: 3,
+        },
+      },
+    },
+  },
+  {
+    $sort: {
+      statusOrder: 1,
+      ...sort,
+    },
+  },
+  {
+    $unset: "statusOrder",
+  },
+];
+
+//==================================================
 // Create Conference (Admin Only)
 //==================================================
 
@@ -394,15 +457,40 @@ export const getConferences = asyncHandler(async (req, res) => {
   }
 
   const [conferences, total] = await Promise.all([
-    Conference.find(query)
-      .select(CONFERENCE_SELECT_FIELDS)
-      .populate("specialityId", "specialityName")
-      .sort(sort)
-      .skip(skip)
-      .limit(limit),
+    Conference.aggregate([
+      { $match: query },
+      ...getConferenceStatusSort(sort),
+      {
+        $project: {
+          conferenceName: 1,
+          slug: 1,
+          specialityId: 1,
+          startDateTime: 1,
+          endDateTime: 1,
+          venue: 1,
+          conferenceType: 1,
+          amount: 1,
+          image: 1,
+          banner: 1,
+          brochureUpload: 1,
+          conferenceDetail: 1,
+          status: 1,
+          createdAt: 1,
+          updatedAt: 1,
+          dynamicStatus: 1,
+        },
+      },
+      { $skip: skip },
+      { $limit: limit },
+    ]),
 
     Conference.countDocuments(query),
   ]);
+
+  await Conference.populate(conferences, {
+    path: "specialityId",
+    select: "specialityName",
+  });
 
   const pagination = buildPaginationMeta(total, page, limit);
 
@@ -411,7 +499,7 @@ export const getConferences = asyncHandler(async (req, res) => {
     pagination,
   };
 
-  await setCache(cacheKey, responseData, 3600);
+  await setCache(cacheKey, responseData, 60);
 
   return successResponse(res, {
     message: "Conferences fetched successfully.",
@@ -429,10 +517,35 @@ export const getAllConferences = asyncHandler(async (req, res) => {
 
   const sort = buildSortQuery(req, CONFERENCE_SORT_FIELDS, "createdAt");
 
-  const conferences = await Conference.find(query)
-    .select(CONFERENCE_SELECT_FIELDS)
-    .populate("specialityId", "specialityName")
-    .sort(sort);
+  const conferences = await Conference.aggregate([
+    { $match: query },
+    ...getConferenceStatusSort(sort),
+    {
+      $project: {
+        conferenceName: 1,
+        slug: 1,
+        specialityId: 1,
+        startDateTime: 1,
+        endDateTime: 1,
+        venue: 1,
+        conferenceType: 1,
+        amount: 1,
+        image: 1,
+        banner: 1,
+        brochureUpload: 1,
+        conferenceDetail: 1,
+        status: 1,
+        createdAt: 1,
+        updatedAt: 1,
+        dynamicStatus: 1,
+      },
+    },
+  ]);
+
+  await Conference.populate(conferences, {
+    path: "specialityId",
+    select: "specialityName",
+  });
 
   return successResponse(res, {
     message: "Conferences fetched successfully.",
@@ -832,7 +945,6 @@ export const updateConference = asyncHandler(async (req, res) => {
 // Delete Conference (Admin Only)
 //==================================================
 
-
 export const deleteConference = asyncHandler(async (req, res) => {
   const { query, error } = getConferenceLookup(req);
 
@@ -863,7 +975,6 @@ export const deleteConference = asyncHandler(async (req, res) => {
     message: "Conference deleted successfully.",
   });
 });
-
 
 //==================================================
 // Public: Get Active Conferences (Paginated)
@@ -896,15 +1007,40 @@ export const getPublicConferences = asyncHandler(async (req, res) => {
   }
 
   const [conferences, total] = await Promise.all([
-    Conference.find(query)
-      .select(CONFERENCE_SELECT_FIELDS)
-      .populate("specialityId", "specialityName")
-      .sort(sort)
-      .skip(skip)
-      .limit(limit),
+    Conference.aggregate([
+      { $match: query },
+      ...getConferenceStatusSort(sort),
+      {
+        $project: {
+          conferenceName: 1,
+          slug: 1,
+          specialityId: 1,
+          startDateTime: 1,
+          endDateTime: 1,
+          venue: 1,
+          conferenceType: 1,
+          amount: 1,
+          image: 1,
+          banner: 1,
+          brochureUpload: 1,
+          conferenceDetail: 1,
+          status: 1,
+          createdAt: 1,
+          updatedAt: 1,
+          dynamicStatus: 1,
+        },
+      },
+      { $skip: skip },
+      { $limit: limit },
+    ]),
 
     Conference.countDocuments(query),
   ]);
+
+  await Conference.populate(conferences, {
+    path: "specialityId",
+    select: "specialityName",
+  });
 
   const pagination = buildPaginationMeta(total, page, limit);
 
@@ -913,7 +1049,7 @@ export const getPublicConferences = asyncHandler(async (req, res) => {
     pagination,
   };
 
-  await setCache(cacheKey, responseData, 3600);
+  await setCache(cacheKey, responseData, 60);
 
   return successResponse(res, {
     message: "Active conferences fetched successfully.",
@@ -933,10 +1069,35 @@ export const getAllPublicConferences = asyncHandler(async (req, res) => {
 
   const sort = buildSortQuery(req, CONFERENCE_SORT_FIELDS, "startDateTime");
 
-  const conferences = await Conference.find(query)
-    .select(CONFERENCE_SELECT_FIELDS)
-    .populate("specialityId", "specialityName")
-    .sort(sort);
+  const conferences = await Conference.aggregate([
+    { $match: query },
+    ...getConferenceStatusSort(sort),
+    {
+      $project: {
+        conferenceName: 1,
+        slug: 1,
+        specialityId: 1,
+        startDateTime: 1,
+        endDateTime: 1,
+        venue: 1,
+        conferenceType: 1,
+        amount: 1,
+        image: 1,
+        banner: 1,
+        brochureUpload: 1,
+        conferenceDetail: 1,
+        status: 1,
+        createdAt: 1,
+        updatedAt: 1,
+        dynamicStatus: 1,
+      },
+    },
+  ]);
+
+  await Conference.populate(conferences, {
+    path: "specialityId",
+    select: "specialityName",
+  });
 
   return successResponse(res, {
     message: "Active conferences fetched successfully.",
@@ -968,15 +1129,40 @@ export const getPublicConferencesByType = asyncHandler(async (req, res) => {
   const sort = buildSortQuery(req, CONFERENCE_SORT_FIELDS, "startDateTime");
 
   const [conferences, total] = await Promise.all([
-    Conference.find(query)
-      .select(CONFERENCE_SELECT_FIELDS)
-      .populate("specialityId", "specialityName")
-      .sort(sort)
-      .skip(skip)
-      .limit(limit),
+    Conference.aggregate([
+      { $match: query },
+      ...getConferenceStatusSort(sort),
+      {
+        $project: {
+          conferenceName: 1,
+          slug: 1,
+          specialityId: 1,
+          startDateTime: 1,
+          endDateTime: 1,
+          venue: 1,
+          conferenceType: 1,
+          amount: 1,
+          image: 1,
+          banner: 1,
+          brochureUpload: 1,
+          conferenceDetail: 1,
+          status: 1,
+          createdAt: 1,
+          updatedAt: 1,
+          dynamicStatus: 1,
+        },
+      },
+      { $skip: skip },
+      { $limit: limit },
+    ]),
 
     Conference.countDocuments(query),
   ]);
+
+  await Conference.populate(conferences, {
+    path: "specialityId",
+    select: "specialityName",
+  });
 
   return successResponse(res, {
     message: `${conferenceType} conferences fetched successfully.`,
@@ -1006,10 +1192,35 @@ export const getAllPublicConferencesByType = asyncHandler(async (req, res) => {
 
   const sort = buildSortQuery(req, CONFERENCE_SORT_FIELDS, "startDateTime");
 
-  const conferences = await Conference.find(query)
-    .select(CONFERENCE_SELECT_FIELDS)
-    .populate("specialityId", "specialityName")
-    .sort(sort);
+  const conferences = await Conference.aggregate([
+    { $match: query },
+    ...getConferenceStatusSort(sort),
+    {
+      $project: {
+        conferenceName: 1,
+        slug: 1,
+        specialityId: 1,
+        startDateTime: 1,
+        endDateTime: 1,
+        venue: 1,
+        conferenceType: 1,
+        amount: 1,
+        image: 1,
+        banner: 1,
+        brochureUpload: 1,
+        conferenceDetail: 1,
+        status: 1,
+        createdAt: 1,
+        updatedAt: 1,
+        dynamicStatus: 1,
+      },
+    },
+  ]);
+
+  await Conference.populate(conferences, {
+    path: "specialityId",
+    select: "specialityName",
+  });
 
   return successResponse(res, {
     message: `${conferenceType} conferences fetched successfully.`,

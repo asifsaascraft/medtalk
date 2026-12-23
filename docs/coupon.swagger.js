@@ -45,7 +45,7 @@ const couponPaths = {
       summary: "Import Coupons",
 
       description:
-        "Import Conference Coupons using Excel or CSV file. Users are automatically created if they do not already exist. Coupon slugs are generated automatically from coupon codes.",
+        "Import Conference Coupons using an Excel or CSV file. Users are automatically created if they do not already exist. Coupon slugs are generated automatically from coupon codes. The Admin must also provide a couponExpiryDate, which will be applied to every newly imported coupon.",
 
       security: [{ bearerAuth: [] }],
 
@@ -94,6 +94,62 @@ const couponPaths = {
       },
     },
   },
+  "/conferences/{conferenceId}/coupons/{couponId}/expiry-date": {
+    patch: {
+      tags: ["Admin - Coupons"],
+
+      summary: "Update Coupon Expiry Date",
+
+      description:
+        "Updates only the expiry date of a specific coupon belonging to the specified Conference. Admin authentication is required. Send null to clear the existing expiry date.",
+
+      security: [{ bearerAuth: [] }],
+
+      parameters: [conferenceIdParameter, couponIdParameter],
+
+      requestBody: {
+        required: true,
+
+        content: {
+          "application/json": {
+            schema: {
+              $ref: "#/components/schemas/CouponExpiryDateUpdateRequest",
+            },
+          },
+        },
+      },
+
+      responses: {
+        200: {
+          description: "Coupon expiry date updated successfully.",
+
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/CouponResponse",
+              },
+            },
+          },
+        },
+
+        400: {
+          description: "Invalid coupon ID or expiry date.",
+        },
+
+        401: {
+          description: "Unauthorized.",
+        },
+
+        403: {
+          description: "Admin access required.",
+        },
+
+        404: {
+          description: "Coupon not found.",
+        },
+      },
+    },
+  },
 
   "/conferences/{conferenceId}/coupons": {
     get: {
@@ -138,10 +194,7 @@ const couponPaths = {
 
       security: [{ bearerAuth: [] }],
 
-      parameters: [
-        conferenceIdParameter,
-        couponSlugParameter,
-      ],
+      parameters: [conferenceIdParameter, couponSlugParameter],
 
       responses: {
         200: {
@@ -184,10 +237,7 @@ const couponPaths = {
 
       security: [{ bearerAuth: [] }],
 
-      parameters: [
-        conferenceIdParameter,
-        couponSlugParameter,
-      ],
+      parameters: [conferenceIdParameter, couponSlugParameter],
 
       responses: {
         200: {
@@ -225,10 +275,7 @@ const couponPaths = {
 
       security: [{ bearerAuth: [] }],
 
-      parameters: [
-        conferenceIdParameter,
-        couponIdParameter,
-      ],
+      parameters: [conferenceIdParameter, couponIdParameter],
 
       responses: {
         200: {
@@ -268,10 +315,7 @@ const couponPaths = {
 
       security: [{ bearerAuth: [] }],
 
-      parameters: [
-        conferenceIdParameter,
-        couponIdParameter,
-      ],
+      parameters: [conferenceIdParameter, couponIdParameter],
 
       responses: {
         200: {
