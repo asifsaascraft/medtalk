@@ -13,6 +13,8 @@ import {
   updateCouponExpiryDate,
   deleteCoupon,
   deleteCouponBySlug,
+  sendBulkCouponEmails,
+  sendSingleCouponEmail,
 } from "../controllers/couponController.js";
 
 const router = express.Router({
@@ -44,6 +46,26 @@ router.post(
 router.get(
   "/",
   getCoupons,
+);
+
+//==================================================
+// SEND BULK COUPON EMAILS
+// POST /api/conferences/:conferenceId/coupons/send-emails
+//==================================================
+
+router.post(
+  "/send-emails",
+  sendBulkCouponEmails,
+);
+
+//==================================================
+// SEND SINGLE COUPON EMAIL
+// POST /api/conferences/:conferenceId/coupons/:couponId/send-email
+//==================================================
+
+router.post(
+  "/:couponId/send-email",
+  sendSingleCouponEmail,
 );
 
 //==================================================

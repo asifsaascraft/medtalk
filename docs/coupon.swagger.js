@@ -180,6 +180,116 @@ const couponPaths = {
   },
 
   //==================================================
+  // SEND BULK COUPON EMAILS
+  //==================================================
+
+  "/conferences/{conferenceId}/coupons/send-emails": {
+    post: {
+      tags: ["Admin - Coupons"],
+
+      summary: "Send Bulk Coupon Emails",
+
+      description:
+        "Sends the assigned coupon code to all users with unused and non-expired coupons belonging to the specified conference. Emails are processed in batches. The response includes sent, failed and skipped-expired counts.",
+
+      security: [{ bearerAuth: [] }],
+
+      parameters: [conferenceIdParameter],
+
+      responses: {
+        200: {
+          description: "Bulk coupon email process completed successfully.",
+
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/BulkCouponEmailResponse",
+              },
+            },
+          },
+        },
+
+        400: {
+          description: "Invalid conference ID.",
+        },
+
+        401: {
+          description: "Authentication required.",
+        },
+
+        403: {
+          description: "Admin access required.",
+        },
+
+        404: {
+          description: "Conference not found.",
+        },
+
+        500: {
+          description: "Coupon email configuration is incomplete.",
+        },
+      },
+    },
+  },
+
+  //==================================================
+  // SEND SINGLE COUPON EMAIL
+  //==================================================
+
+  "/conferences/{conferenceId}/coupons/{couponId}/send-email": {
+    post: {
+      tags: ["Admin - Coupons"],
+
+      summary: "Send Single Coupon Email",
+
+      description:
+        "Sends the assigned coupon code to the user associated with the specified coupon. Only unused and non-expired coupons can be emailed.",
+
+      security: [{ bearerAuth: [] }],
+
+      parameters: [conferenceIdParameter, couponIdParameter],
+
+      responses: {
+        200: {
+          description: "Coupon email sent successfully.",
+
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/SingleCouponEmailResponse",
+              },
+            },
+          },
+        },
+
+        400: {
+          description: "Invalid conference ID, coupon ID or expired coupon.",
+        },
+
+        401: {
+          description: "Authentication required.",
+        },
+
+        403: {
+          description: "Admin access required.",
+        },
+
+        404: {
+          description: "Conference or coupon not found.",
+        },
+
+        409: {
+          description: "Only unused coupons can be emailed.",
+        },
+
+        500: {
+          description: "Coupon email configuration is incomplete.",
+        },
+      },
+    },
+  },
+
+  //==================================================
   // COUPON BY SLUG
   //==================================================
 

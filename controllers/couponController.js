@@ -4,7 +4,7 @@ import XLSX from "xlsx";
 import Coupon from "../models/Coupon.js";
 import User from "../models/User.js";
 import Conference from "../models/Conference.js";
-
+import sendEmail from "../utils/sendEmail.js";
 import asyncHandler from "../utils/asyncHandler.js";
 
 import { successResponse, errorResponse } from "../utils/response.js";
@@ -94,6 +94,73 @@ const parseCouponExpiryDate = (value) => {
 
   return date;
 };
+
+//==================================================
+// CHECK COUPON EXPIRY
+//==================================================
+
+const isCouponExpired = (expiryDate) => {
+  // No expiry date means the coupon does not expire.
+  if (!expiryDate) {
+    return false;
+  }
+
+  const expiry = new Date(expiryDate);
+
+  if (Number.isNaN(expiry.getTime())) {
+    return true;
+  }
+
+  // Treat the expiry date as valid through the entire date.
+  expiry.setUTCHours(23, 59, 59, 999);
+
+  return Date.now() > expiry.getTime();
+};
+
+
+//==================================================
+// SEND COUPON EMAIL HELPER
+//==================================================
+
+const sendCouponEmail = async (coupon, conference) => {
+  const frontendUrl = process.env.USER_FRONTEND_URL?.replace(/\/+$/, "");
+
+  if (!frontendUrl) {
+    throw new Error("USER_FRONTEND_URL is not configured.");
+  }
+
+  if (!process.env.ZEPTO_COUPON_TEMPLATE_KEY) {
+    throw new Error("ZEPTO_COUPON_TEMPLATE_KEY is not configured.");
+  }
+
+  const couponExpiryDate = coupon.couponExpiryDate
+    ? new Date(coupon.couponExpiryDate).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Kolkata",
+      })
+    : "No expiry date";
+
+  return sendEmail({
+    to: coupon.email,
+    name: coupon.fullName,
+
+    subject: `Your Registration Coupon for ${conference.conferenceName}`,
+
+    templateKey: process.env.ZEPTO_COUPON_TEMPLATE_KEY,
+
+    mergeInfo: {
+      fullName: coupon.fullName,
+      email: coupon.email,
+      conferenceName: conference.conferenceName,
+      couponCode: coupon.couponCode,
+      couponExpiryDate,
+      loginUrl: `${frontendUrl}/login`,
+    },
+  });
+};
+
 
 //==================================================
 // IMPORT COUPONS
@@ -679,5 +746,211 @@ export const deleteCouponBySlug = asyncHandler(async (req, res) => {
 
   return successResponse(res, {
     message: "Coupon deleted successfully.",
+  });
+});
+
+
+//==================================================
+// SEND BULK COUPON EMAILS
+// POST /api/conferences/:conferenceId/coupons/send-emails
+//==================================================
+
+export const sendBulkCouponEmails = asyncHandler(async (req, res) => {
+  const { conferenceId } = req.params;
+
+  // Validate Conference ID.
+  if (!mongoose.Types.ObjectId.isValid(conferenceId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid conference ID.",
+    });
+  }
+
+  // Check Conference Exists.
+  const conference = await Conference.findById(conferenceId).select(
+    "_id conferenceName",
+  );
+
+  if (!conference) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Conference not found.",
+    });
+  }
+
+  // Validate Email Configuration.
+  if (
+    !process.env.ZEPTO_COUPON_TEMPLATE_KEY ||
+    !process.env.USER_FRONTEND_URL
+  ) {
+    return errorResponse(res, {
+      statusCode: 500,
+      message: "Coupon email configuration is incomplete.",
+    });
+  }
+
+  // Fetch Unused Coupons.
+  const coupons = await Coupon.find({
+    conferenceId,
+    status: "Unused",
+  }).sort({ createdAt: 1 });
+
+  // Separate expired coupons.
+  const eligibleCoupons = coupons.filter(
+    (coupon) => !isCouponExpired(coupon.couponExpiryDate),
+  );
+
+  const skippedExpiredCount = coupons.length - eligibleCoupons.length;
+
+  let sentCount = 0;
+
+  const failedEmails = [];
+
+  // Send emails in batches of 10.
+  const BATCH_SIZE = 10;
+
+  for (
+    let index = 0;
+    index < eligibleCoupons.length;
+    index += BATCH_SIZE
+  ) {
+    const batch = eligibleCoupons.slice(index, index + BATCH_SIZE);
+
+    const results = await Promise.allSettled(
+      batch.map((coupon) => sendCouponEmail(coupon, conference)),
+    );
+
+    results.forEach((result, batchIndex) => {
+      const coupon = batch[batchIndex];
+
+      if (result.status === "fulfilled") {
+        sentCount++;
+      } else {
+        console.error("Coupon email failed:", {
+          couponId: coupon._id,
+          message: result.reason?.message,
+        });
+
+        failedEmails.push({
+          couponId: coupon._id,
+          fullName: coupon.fullName,
+          email: coupon.email,
+          couponCode: coupon.couponCode,
+          message: "Failed to send coupon email.",
+        });
+      }
+    });
+  }
+
+  return successResponse(res, {
+    message: "Bulk coupon email process completed successfully.",
+
+    data: {
+      conferenceId: conference._id,
+      conferenceName: conference.conferenceName,
+
+      totalCoupons: coupons.length,
+      eligibleCoupons: eligibleCoupons.length,
+
+      sentCount,
+      failedCount: failedEmails.length,
+      skippedExpiredCount,
+
+      failedEmails,
+    },
+  });
+});
+
+//==================================================
+// SEND SINGLE COUPON EMAIL
+// POST /api/conferences/:conferenceId/coupons/:couponId/send-email
+//==================================================
+
+export const sendSingleCouponEmail = asyncHandler(async (req, res) => {
+  const { conferenceId, couponId } = req.params;
+
+  // Validate Conference ID.
+  if (!mongoose.Types.ObjectId.isValid(conferenceId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid conference ID.",
+    });
+  }
+
+  // Validate Coupon ID.
+  if (!mongoose.Types.ObjectId.isValid(couponId)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "Invalid coupon ID.",
+    });
+  }
+
+  // Validate Email Configuration.
+  if (
+    !process.env.ZEPTO_COUPON_TEMPLATE_KEY ||
+    !process.env.USER_FRONTEND_URL
+  ) {
+    return errorResponse(res, {
+      statusCode: 500,
+      message: "Coupon email configuration is incomplete.",
+    });
+  }
+
+  // Check Conference Exists.
+  const conference = await Conference.findById(conferenceId).select(
+    "_id conferenceName",
+  );
+
+  if (!conference) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Conference not found.",
+    });
+  }
+
+  // Find Coupon Belonging To Conference.
+  const coupon = await Coupon.findOne({
+    _id: couponId,
+    conferenceId,
+  });
+
+  if (!coupon) {
+    return errorResponse(res, {
+      statusCode: 404,
+      message: "Coupon not found.",
+    });
+  }
+
+  // Check Coupon Status.
+  if (coupon.status !== "Unused") {
+    return errorResponse(res, {
+      statusCode: 409,
+      message: "Only unused coupons can be emailed.",
+    });
+  }
+
+  // Check Coupon Expiry.
+  if (isCouponExpired(coupon.couponExpiryDate)) {
+    return errorResponse(res, {
+      statusCode: 400,
+      message: "This coupon has expired.",
+    });
+  }
+
+  // Send Email.
+  await sendCouponEmail(coupon, conference);
+
+  return successResponse(res, {
+    message: "Coupon email sent successfully.",
+
+    data: {
+      conferenceName: conference.conferenceName,
+
+      couponId: coupon._id,
+      couponCode: coupon.couponCode,
+
+      fullName: coupon.fullName,
+      email: coupon.email,
+    },
   });
 });

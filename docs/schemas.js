@@ -1935,6 +1935,158 @@ export const schemas = {
   },
 
   //==================================================
+  // BULK COUPON EMAIL RESPONSE
+  //==================================================
+
+  BulkCouponEmailResponse: {
+    type: "object",
+
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+
+      message: {
+        type: "string",
+        example: "Bulk coupon email process completed successfully.",
+      },
+
+      data: {
+        type: "object",
+
+        properties: {
+          conferenceId: {
+            type: "string",
+            example: "672a12345678901234567890",
+          },
+
+          conferenceName: {
+            type: "string",
+            example: "Annual Medical Conference 2026",
+          },
+
+          totalCoupons: {
+            type: "integer",
+            example: 100,
+            description: "Total unused coupons fetched for this conference.",
+          },
+
+          eligibleCoupons: {
+            type: "integer",
+            example: 90,
+            description:
+              "Number of unused and non-expired coupons eligible for email delivery.",
+          },
+
+          sentCount: {
+            type: "integer",
+            example: 85,
+          },
+
+          failedCount: {
+            type: "integer",
+            example: 5,
+          },
+
+          skippedExpiredCount: {
+            type: "integer",
+            example: 10,
+          },
+
+          failedEmails: {
+            type: "array",
+
+            items: {
+              type: "object",
+
+              properties: {
+                couponId: {
+                  type: "string",
+                  example: "672c12345678901234567890",
+                },
+
+                fullName: {
+                  type: "string",
+                  example: "Rahul Sharma",
+                },
+
+                email: {
+                  type: "string",
+                  format: "email",
+                  example: "rahul@example.com",
+                },
+
+                couponCode: {
+                  type: "string",
+                  example: "A7F2C9D1",
+                },
+
+                message: {
+                  type: "string",
+                  example: "Failed to send coupon email.",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+
+  //==================================================
+  // SINGLE COUPON EMAIL RESPONSE
+  //==================================================
+
+  SingleCouponEmailResponse: {
+    type: "object",
+
+    properties: {
+      success: {
+        type: "boolean",
+        example: true,
+      },
+
+      message: {
+        type: "string",
+        example: "Coupon email sent successfully.",
+      },
+
+      data: {
+        type: "object",
+
+        properties: {
+          conferenceName: {
+            type: "string",
+            example: "Annual Medical Conference 2026",
+          },
+
+          couponId: {
+            type: "string",
+            example: "672c12345678901234567890",
+          },
+
+          couponCode: {
+            type: "string",
+            example: "A7F2C9D1",
+          },
+
+          fullName: {
+            type: "string",
+            example: "Rahul Sharma",
+          },
+
+          email: {
+            type: "string",
+            format: "email",
+            example: "rahul@example.com",
+          },
+        },
+      },
+    },
+  },
+
+  //==================================================
   // Conference Registration Schemas
   //==================================================
 
