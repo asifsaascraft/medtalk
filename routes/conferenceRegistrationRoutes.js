@@ -58,16 +58,16 @@ router.get("/", authorize("admin"), getRegistrations);
 // Get registrations without pagination.
 router.get("/all", authorize("admin"), getAllRegistrations);
 
-// Get registered users with pagination.
+// Get registered users by conference slug with pagination.
 router.get(
-  "/conference/:conferenceId/users",
+  "/conference/slug/:conferenceSlug/users",
   authorize("admin"),
   getConferenceRegisteredUsers,
 );
 
-// Get all registered users without pagination.
+// Get all registered users by conference slug without pagination.
 router.get(
-  "/conference/:conferenceId/users/all",
+  "/conference/slug/:conferenceSlug/users/all",
   authorize("admin"),
   getAllConferenceRegisteredUsers,
 );

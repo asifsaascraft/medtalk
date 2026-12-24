@@ -484,22 +484,22 @@ const conferenceRegistrationPaths = {
   // ADMIN: GET CONFERENCE REGISTERED USERS (PAGINATED)
   //==================================================
 
-  "/conference-registrations/conference/{conferenceId}/users": {
+  "/conference-registrations/conference/slug/{conferenceSlug}/users": {
     get: {
       tags: ["Admin - Conference Registrations"],
       summary: "Get Conference Registered Users (Paginated)",
       description:
-        "Admin-only endpoint. Returns users registered for a particular conference with pagination. Supports filtering by registration status and searching by user's full name, email or mobile number. Results are sorted by newest registration first.",
+        "Admin-only endpoint. Returns users registered for a particular conference using its unique slug. Supports pagination, filtering by registration status and searching by user's full name, email or mobile number. Results are sorted by newest registration first.",
       security: [{ bearerAuth: [] }],
       parameters: [
         {
-          name: "conferenceId",
+          name: "conferenceSlug",
           in: "path",
           required: true,
-          description: "MongoDB ObjectId of the conference.",
+          description: "Unique public slug of the conference.",
           schema: {
             type: "string",
-            example: "672a12345678901234567890",
+            example: "medtalk-annual-conference-2026",
           },
         },
         {
@@ -589,22 +589,22 @@ const conferenceRegistrationPaths = {
   // WITHOUT PAGINATION
   //==================================================
 
-  "/conference-registrations/conference/{conferenceId}/users/all": {
+  "/conference-registrations/conference/slug/{conferenceSlug}/users/all": {
     get: {
       tags: ["Admin - Conference Registrations"],
       summary: "Get All Conference Registered Users Without Pagination",
       description:
-        "Admin-only endpoint. Returns all users registered for a particular conference without pagination. Supports filtering by registration status and searching by user's full name, email or mobile number. Results are sorted by newest registration first.",
+        "Admin-only endpoint. Returns all users registered for a particular conference using its unique slug, without pagination. Supports filtering by registration status and searching by user's full name, email or mobile number. Results are sorted by newest registration first.",
       security: [{ bearerAuth: [] }],
       parameters: [
         {
-          name: "conferenceId",
+          name: "conferenceSlug",
           in: "path",
           required: true,
-          description: "MongoDB ObjectId of the conference.",
+          description: "Unique public slug of the conference.",
           schema: {
             type: "string",
-            example: "672a12345678901234567890",
+            example: "medtalk-annual-conference-2026",
           },
         },
         {

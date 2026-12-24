@@ -1446,6 +1446,38 @@ export const schemas = {
         format: "date-time",
         example: "2026-12-21T10:00:00.000Z",
       },
+      paymentGateway: {
+        type: "string",
+        nullable: true,
+        example: "Cashfree",
+        description: "Payment gateway used for the registration.",
+      },
+
+      paymentMethod: {
+        type: "string",
+        nullable: true,
+        example: "upi",
+        description:
+          "Payment group returned by Cashfree, such as upi, card, wallet or netbanking. Null when payment was not required or no successful payment has been recorded.",
+      },
+
+      amount: {
+        type: "number",
+        example: 1500,
+        description: "Final registration amount.",
+      },
+
+      currency: {
+        type: "string",
+        example: "INR",
+      },
+
+      paidAt: {
+        type: "string",
+        format: "date-time",
+        nullable: true,
+        example: "2026-12-22T07:56:38.937Z",
+      },
     },
   },
 

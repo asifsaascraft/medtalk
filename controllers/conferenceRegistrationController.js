@@ -695,21 +695,27 @@ export const getAllRegistrations = asyncHandler(async (req, res) => {
 //==================================================
 
 export const getConferenceRegisteredUsers = asyncHandler(async (req, res) => {
-  const { conferenceId } = req.params;
+  const { conferenceSlug } = req.params;
 
   const { registrationStatus, search } = req.query;
 
-  // Validate Conference ID
-  if (!validateObjectId(conferenceId)) {
+  // Validate Conference Slug
+  const normalizedSlug =
+    typeof conferenceSlug === "string"
+      ? conferenceSlug.trim().toLowerCase()
+      : "";
+
+  if (!isValidSlug(normalizedSlug)) {
     return errorResponse(res, {
       statusCode: 400,
-      message: "Invalid conference ID.",
+      message: "Invalid conference slug.",
     });
   }
 
   // Check Conference Exists
-  const conference =
-    await Conference.findById(conferenceId).select("_id conferenceName");
+  const conference = await Conference.findOne({
+    slug: normalizedSlug,
+  }).select("_id conferenceName slug");
 
   if (!conference) {
     return errorResponse(res, {
@@ -735,7 +741,7 @@ export const getConferenceRegisteredUsers = asyncHandler(async (req, res) => {
 
   // Build Registration Query
   const query = {
-    conferenceId,
+    conferenceId: conference._id,
   };
 
   if (registrationStatus) {
@@ -765,7 +771,7 @@ export const getConferenceRegisteredUsers = asyncHandler(async (req, res) => {
   const [registrations, total] = await Promise.all([
     ConferenceRegistration.find(query)
       .select(
-        "userId registrationNumber conferenceType registrationStatus paymentStatus createdAt",
+        "userId registrationNumber conferenceType registrationStatus paymentStatus paymentGateway paymentMethod amount currency paidAt createdAt",
       )
       .populate("userId", "fullName email mobile")
       .sort({ createdAt: -1 })
@@ -790,6 +796,13 @@ export const getConferenceRegisteredUsers = asyncHandler(async (req, res) => {
       registrationStatus: registration.registrationStatus,
       paymentStatus: registration.paymentStatus,
 
+      paymentGateway: registration.paymentGateway,
+      paymentMethod: registration.paymentMethod,
+
+      amount: registration.amount,
+      currency: registration.currency,
+      paidAt: registration.paidAt,
+
       registeredAt: registration.createdAt,
     }));
 
@@ -808,20 +821,26 @@ export const getConferenceRegisteredUsers = asyncHandler(async (req, res) => {
 
 export const getAllConferenceRegisteredUsers = asyncHandler(
   async (req, res) => {
-    const { conferenceId } = req.params;
+    const { conferenceSlug } = req.params;
     const { registrationStatus, search } = req.query;
 
-    // Validate Conference ID
-    if (!validateObjectId(conferenceId)) {
+    // Validate Conference Slug
+    const normalizedSlug =
+      typeof conferenceSlug === "string"
+        ? conferenceSlug.trim().toLowerCase()
+        : "";
+
+    if (!isValidSlug(normalizedSlug)) {
       return errorResponse(res, {
         statusCode: 400,
-        message: "Invalid conference ID.",
+        message: "Invalid conference slug.",
       });
     }
 
     // Check Conference Exists
-    const conference =
-      await Conference.findById(conferenceId).select("_id conferenceName");
+    const conference = await Conference.findOne({
+      slug: normalizedSlug,
+    }).select("_id conferenceName slug");
 
     if (!conference) {
       return errorResponse(res, {
@@ -847,7 +866,7 @@ export const getAllConferenceRegisteredUsers = asyncHandler(
 
     // Build Registration Query
     const query = {
-      conferenceId,
+      conferenceId: conference._id,
     };
 
     if (registrationStatus) {
@@ -875,7 +894,7 @@ export const getAllConferenceRegisteredUsers = asyncHandler(
     // Fetch All Registered Users Without Pagination
     const registrations = await ConferenceRegistration.find(query)
       .select(
-        "userId registrationNumber conferenceType registrationStatus paymentStatus createdAt",
+        "userId registrationNumber conferenceType registrationStatus paymentStatus paymentGateway paymentMethod amount currency paidAt createdAt",
       )
       .populate("userId", "fullName email mobile")
       .sort({ createdAt: -1 });
@@ -888,10 +907,20 @@ export const getAllConferenceRegisteredUsers = asyncHandler(
         fullName: registration.userId.fullName,
         email: registration.userId.email,
         mobile: registration.userId.mobile,
+
         registrationNumber: registration.registrationNumber,
         conferenceType: registration.conferenceType,
+
         registrationStatus: registration.registrationStatus,
         paymentStatus: registration.paymentStatus,
+
+        paymentGateway: registration.paymentGateway,
+        paymentMethod: registration.paymentMethod,
+
+        amount: registration.amount,
+        currency: registration.currency,
+        paidAt: registration.paidAt,
+
         registeredAt: registration.createdAt,
       }));
 
