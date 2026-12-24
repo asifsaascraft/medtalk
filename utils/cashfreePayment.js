@@ -27,7 +27,6 @@ const getCashfreeClient = () => {
 // Create Cashfree Order
 //==================================================
 
-
 export const createCashfreeOrder = async ({
   orderId,
   amount,
@@ -35,15 +34,7 @@ export const createCashfreeOrder = async ({
   registrationId,
 }) => {
   if (!user?.email) {
-    throw new Error(
-      "User email is required for Cashfree payment.",
-    );
-  }
-
-  if (!user?.mobile) {
-    throw new Error(
-      "User mobile number is required for Cashfree payment.",
-    );
+    throw new Error("User email is required for Cashfree payment.");
   }
 
   const numericAmount = Number(amount);
@@ -51,25 +42,10 @@ export const createCashfreeOrder = async ({
   if (
     !Number.isFinite(numericAmount) ||
     numericAmount < 1 ||
-    Math.round(numericAmount * 100) !==
-      numericAmount * 100
+    Math.round(numericAmount * 100) !== numericAmount * 100
   ) {
     throw new Error(
       "Payment amount must be at least INR 1 and have at most two decimal places.",
-    );
-  }
-
-  const phoneDigits = String(user.mobile).replace(/\D/g, "");
-
-  // Accept either 10-digit mobile or 91 + 10-digit mobile.
-  const customerPhone =
-    phoneDigits.length === 12 && phoneDigits.startsWith("91")
-      ? phoneDigits.slice(2)
-      : phoneDigits;
-
-  if (!/^[6-9]\d{9}$/.test(customerPhone)) {
-    throw new Error(
-      "User must have a valid 10-digit Indian mobile number.",
     );
   }
 
@@ -77,15 +53,31 @@ export const createCashfreeOrder = async ({
   const notifyUrl = process.env.CASHFREE_NOTIFY_URL;
 
   if (!returnUrl) {
-    throw new Error(
-      "CASHFREE_RETURN_URL is not configured.",
-    );
+    throw new Error("CASHFREE_RETURN_URL is not configured.");
   }
 
   if (!notifyUrl) {
-    throw new Error(
-      "CASHFREE_NOTIFY_URL is not configured.",
-    );
+    throw new Error("CASHFREE_NOTIFY_URL is not configured.");
+  }
+
+  const customerDetails = {
+    customer_id: String(user._id),
+    customer_name: user.fullName || "MedTalk User",
+    customer_email: user.email,
+  };
+
+  // Add phone only when the user has provided a valid number.
+  if (user.mobile) {
+    const phoneDigits = String(user.mobile).replace(/\D/g, "");
+
+    const customerPhone =
+      phoneDigits.length === 12 && phoneDigits.startsWith("91")
+        ? phoneDigits.slice(2)
+        : phoneDigits;
+
+    if (/^[6-9]\d{9}$/.test(customerPhone)) {
+      customerDetails.customer_phone = customerPhone;
+    }
   }
 
   const payload = {
@@ -93,16 +85,10 @@ export const createCashfreeOrder = async ({
     order_amount: numericAmount,
     order_currency: "INR",
 
-    customer_details: {
-      customer_id: String(user._id),
-      customer_name: user.fullName || "MedTalk User",
-      customer_email: user.email,
-      customer_phone: customerPhone,
-    },
+    customer_details: customerDetails,
 
     order_meta: {
-      return_url:
-        `${returnUrl}?registrationId=${registrationId}&order_id={order_id}`,
+      return_url: `${returnUrl}?registrationId=${registrationId}&order_id={order_id}`,
       notify_url: notifyUrl,
     },
 
@@ -116,7 +102,6 @@ export const createCashfreeOrder = async ({
   return response.data;
 };
 
-
 //==================================================
 // Get Cashfree Order
 //==================================================
@@ -124,9 +109,7 @@ export const createCashfreeOrder = async ({
 export const getCashfreeOrder = async (orderId) => {
   const client = getCashfreeClient();
 
-  const response = await client.get(
-    `/orders/${encodeURIComponent(orderId)}`,
-  );
+  const response = await client.get(`/orders/${encodeURIComponent(orderId)}`);
 
   return response.data;
 };
@@ -174,8 +157,5 @@ export const verifyCashfreeWebhookSignature = ({
     return false;
   }
 
-  return crypto.timingSafeEqual(
-    receivedBuffer,
-    expectedBuffer,
-  );
+  return crypto.timingSafeEqual(receivedBuffer, expectedBuffer);
 };

@@ -205,13 +205,6 @@ export const createPaymentOrder = asyncHandler(async (req, res) => {
     });
   }
 
-  if (!req.user.mobile) {
-    return errorResponse(res, {
-      statusCode: 400,
-      message: "Please update your mobile number before making a payment.",
-    });
-  }
-
   let registration = await ConferenceRegistration.findOne({
     conferenceId,
     userId: req.user._id,
