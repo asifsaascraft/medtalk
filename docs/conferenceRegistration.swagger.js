@@ -2,16 +2,16 @@ const conferenceRegistrationPaths = {
   "/conference-registrations/{conferenceId}/validate-coupon": {
     post: {
       tags: ["Conference Registration"],
-      summary: "Validate Restricted Conference Coupon",
+      summary: "Validate Conference Coupon",
       description:
-        "Validates an unused coupon assigned to the authenticated user for the specified active Restricted conference. This API does not consume the coupon.",
+        "Validates an unused coupon assigned to the authenticated user for an active Paid or Restricted conference. The coupon must belong to the specified conference and authenticated user and must not be expired or already used. This API does not consume the coupon.",
       security: [{ bearerAuth: [] }],
       parameters: [
         {
           name: "conferenceId",
           in: "path",
           required: true,
-          description: "MongoDB ID of the Restricted conference.",
+          description: "MongoDB ID of the Paid or Restricted conference.",
           schema: {
             type: "string",
             example: "672a12345678901234567890",
@@ -29,6 +29,8 @@ const conferenceRegistrationPaths = {
                 couponCode: {
                   type: "string",
                   example: "A1B2C3D4",
+                  description:
+                    "Coupon code assigned to the authenticated user.",
                 },
               },
             },
@@ -47,7 +49,8 @@ const conferenceRegistrationPaths = {
           },
         },
         400: {
-          description: "Invalid conference or coupon.",
+          description:
+            "Invalid conference ID, missing coupon code, invalid, expired, already used, or unassigned coupon. Coupon validation is only available for active Paid and Restricted conferences.",
           content: {
             "application/json": {
               schema: {
@@ -74,7 +77,7 @@ const conferenceRegistrationPaths = {
       tags: ["Conference Registration"],
       summary: "Register for Conference",
       description:
-        "Registers the authenticated user for a Free or Restricted conference. For Restricted conferences, couponCode is required. Paid conferences must use the Cashfree create-order API.",
+        "Registers the authenticated user for a conference. Free conferences can be registered directly without payment or a coupon. Restricted conferences require a valid assigned coupon. Paid conferences support two registration methods: users with a valid assigned coupon can register without payment, while users without a coupon must create a Cashfree payment order using the Cashfree create-order API.",
       security: [{ bearerAuth: [] }],
       parameters: [
         {
@@ -99,7 +102,7 @@ const conferenceRegistrationPaths = {
                   type: "string",
                   example: "A1B2C3D4",
                   description:
-                    "Required only for Restricted conferences. Do not send for Free conferences.",
+                    "Required for Restricted conferences. Optional for Paid conferences. If provided for a Paid conference, a valid coupon allows registration without payment. Do not send for Free conferences.",
                 },
               },
             },
@@ -108,22 +111,83 @@ const conferenceRegistrationPaths = {
       },
       responses: {
         201: {
-          description: "Free or Restricted conference registration completed.",
+          description:
+            "Conference registration completed successfully. Applies to Free, Restricted, and Paid conferences registered using a valid coupon.",
           content: {
             "application/json": {
               schema: {
                 $ref: "#/components/schemas/RegistrationSuccessResponse",
+              },
+              examples: {
+                freeRegistration: {
+                  summary: "Free conference registration",
+                  value: {
+                    success: true,
+                    message:
+                      "Free conference registration completed successfully.",
+                    data: {
+                      conferenceType: "Free",
+                      registrationStatus: "Confirmed",
+                      paymentStatus: "NotRequired",
+                      amount: 0,
+                      couponCode: null,
+                    },
+                  },
+                },
+                paidCouponRegistration: {
+                  summary: "Paid conference registration using coupon",
+                  value: {
+                    success: true,
+                    message:
+                      "Paid conference registration completed successfully using coupon.",
+                    data: {
+                      conferenceType: "Paid",
+                      registrationStatus: "Confirmed",
+                      paymentStatus: "NotRequired",
+                      amount: 0,
+                      couponCode: "A1B2C3D4",
+                      paymentGateway: null,
+                    },
+                  },
+                },
+                restrictedCouponRegistration: {
+                  summary: "Restricted conference registration using coupon",
+                  value: {
+                    success: true,
+                    message:
+                      "Restricted conference registration completed successfully.",
+                    data: {
+                      conferenceType: "Restricted",
+                      registrationStatus: "Confirmed",
+                      paymentStatus: "NotRequired",
+                      amount: 0,
+                      couponCode: "A1B2C3D4",
+                    },
+                  },
+                },
               },
             },
           },
         },
         400: {
           description:
-            "Invalid conference, missing coupon, or Paid conference requiring payment.",
+            "Invalid conference ID, missing or invalid coupon for Restricted/Paid coupon registration, or Paid conference registration without a coupon. For Paid conferences without a coupon, the response provides paymentRequired, conference amount, currency, and the Cashfree create-order endpoint.",
           content: {
             "application/json": {
               schema: {
                 $ref: "#/components/schemas/ErrorResponse",
+              },
+              example: {
+                success: false,
+                message:
+                  "This is a Paid conference. Please provide a coupon code or create a Cashfree payment order.",
+                data: {
+                  paymentRequired: true,
+                  conferenceId: "672a12345678901234567890",
+                  amount: 1500,
+                  currency: "INR",
+                  paymentEndpoint: "/api/payments/cashfree/create-order",
+                },
               },
             },
           },
@@ -134,9 +198,8 @@ const conferenceRegistrationPaths = {
         404: {
           description: "Active conference not found.",
         },
-        409: {
-          description: "User already registered.",
-        },
+        description:
+          "User already registered, or the coupon was claimed by another request during registration.",
       },
     },
   },

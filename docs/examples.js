@@ -135,3 +135,31 @@ export const updateProfileExample = {
 export const askQuestionExample = {
   question: "Will the recorded session be available after the conference?",
 };
+
+
+
+ //==================================================
+ // Conference Registration Examples
+ //==================================================
+
+// Validate coupon for Paid or Restricted conference.
+export const validateConferenceCouponExample = {
+  couponCode: "A1B2C3D4",
+};
+
+// Free conference registration.
+export const registerFreeConferenceExample = {};
+
+// Restricted conference registration using coupon.
+export const registerRestrictedConferenceExample = {
+  couponCode: "A1B2C3D4",
+};
+
+// Paid conference registration using coupon.
+export const registerPaidConferenceWithCouponExample = {
+  couponCode: "A1B2C3D4",
+};
+
+// Paid conference registration without coupon.
+// User must proceed with Cashfree payment.
+export const registerPaidConferenceWithoutCouponExample = {};

@@ -25,14 +25,14 @@ router.use(protect);
 // USER APIs
 //==================================================
 
-// Validate coupon before Restricted registration.
+// Validate coupon for Paid or Restricted conferences.
 router.post(
   "/:conferenceId/validate-coupon",
   authorize("user"),
   validateConferenceCoupon,
 );
 
-// Register for Free or Restricted conference.
+// Register for Free, Restricted, or Paid conferences using a coupon.
 router.post(
   "/:conferenceId/register",
   authorize("user"),

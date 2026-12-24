@@ -11,13 +11,11 @@ import {
   adminForgotPassword,
   adminResetPassword,
   adminChangePassword,
-
   registerUser,
   sendMobileOtp,
   verifyMobileOtp,
   sendEmailOtp,
   verifyEmailOtp,
-
   refreshAccessToken,
   logout,
   logoutAll,
@@ -33,9 +31,10 @@ const router = express.Router();
 // Rate Limiters
 //==================================================
 
+// General authentication endpoints.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 30,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -44,9 +43,10 @@ const authLimiter = rateLimit({
   },
 });
 
+// OTP sending endpoints.
 const otpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 5,
+  max: 10,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -60,32 +60,16 @@ const otpLimiter = rateLimit({
 //==================================================
 
 // One-time setup using Postman and x-admin-setup-secret.
-router.post(
-  "/admin/setup",
-  authLimiter,
-  setupAdmin,
-);
+router.post("/admin/setup", authLimiter, setupAdmin);
 
 // Admin email/password login.
-router.post(
-  "/admin/login",
-  authLimiter,
-  adminLogin,
-);
+router.post("/admin/login", authLimiter, adminLogin);
 
 // Forgot password.
-router.post(
-  "/admin/forgot-password",
-  authLimiter,
-  adminForgotPassword,
-);
+router.post("/admin/forgot-password", authLimiter, adminForgotPassword);
 
 // Reset password using email token.
-router.post(
-  "/admin/reset-password/:token",
-  authLimiter,
-  adminResetPassword,
-);
+router.post("/admin/reset-password/:token", authLimiter, adminResetPassword);
 
 // Change password (admin only).
 router.post(
@@ -100,97 +84,44 @@ router.post(
 //==================================================
 
 // Public user registration.
-router.post(
-  "/user/register",
-  authLimiter,
-  registerUser,
-);
+router.post("/user/register", authLimiter, registerUser);
 
 // Send OTP to mobile.
-router.post(
-  "/user/login/mobile/send-otp",
-  otpLimiter,
-  sendMobileOtp,
-);
+router.post("/user/login/mobile/send-otp", otpLimiter, sendMobileOtp);
 
 // Verify mobile OTP.
-router.post(
-  "/user/login/mobile/verify-otp",
-  authLimiter,
-  verifyMobileOtp,
-);
+router.post("/user/login/mobile/verify-otp", authLimiter, verifyMobileOtp);
 
 // Send OTP to email.
-router.post(
-  "/user/login/email/send-otp",
-  otpLimiter,
-  sendEmailOtp,
-);
+router.post("/user/login/email/send-otp", otpLimiter, sendEmailOtp);
 
 // Verify email OTP.
-router.post(
-  "/user/login/email/verify-otp",
-  authLimiter,
-  verifyEmailOtp,
-);
+router.post("/user/login/email/verify-otp", authLimiter, verifyEmailOtp);
 
 //==================================================
 // Shared Session APIs
 //==================================================
 
 // Refresh access token using HTTP-only refresh cookie.
-router.post(
-  "/refresh-token",
-  authLimiter,
-  refreshAccessToken,
-);
+router.post("/refresh-token", authLimiter, refreshAccessToken);
 
 // Logout current session.
-router.post(
-  "/logout",
-  protect,
-  logout,
-);
+router.post("/logout", protect, logout);
 
 // Logout all devices.
-router.post(
-  "/logout-all",
-  protect,
-  logoutAll,
-);
+router.post("/logout-all", protect, logoutAll);
 
 // Get current authenticated user.
-router.get(
-  "/me",
-  protect,
-  getMe,
-);
+router.get("/me", protect, getMe);
 
 // Update Current User/Admin Profile
-router.patch(
-  "/profile",
-  protect,
-  updateProfile,
-);
+router.patch("/profile", protect, updateProfile);
 
 // Upload / Replace Profile Image
-router.put(
-  "/profile-image",
-  protect,
-  uploadProfileImage,
-  updateProfileImage,
-);
+router.put("/profile-image", protect, uploadProfileImage, updateProfileImage);
 
 // Remove Profile Image
 
-router.delete(
-  "/profile-image",
-  protect,
-  removeProfileImage,
-);
-
+router.delete("/profile-image", protect, removeProfileImage);
 
 export default router;
-
-
-

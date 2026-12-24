@@ -1932,7 +1932,9 @@ export const schemas = {
           },
           amount: {
             type: "number",
-            example: 1500,
+            example: 0,
+            description:
+              "Original registration fee configured for the conference. This is the conference's listed amount, even when a user registers using a coupon.",
           },
           image: {
             type: "string",
@@ -2010,6 +2012,12 @@ export const schemas = {
             type: "string",
             example: "A1B2C3D4",
           },
+          couponExpiryDate: {
+            type: "string",
+            format: "date-time",
+            nullable: true,
+            example: "2026-12-31T00:00:00.000Z",
+          },
           status: {
             type: "string",
             enum: ["Unused", "Used", "Expired"],
@@ -2020,11 +2028,15 @@ export const schemas = {
       couponCode: {
         type: "string",
         nullable: true,
-        example: null,
+        example: "A1B2C3D4",
+        description:
+          "Coupon code used for registration. Null when no coupon was applied.",
       },
       amount: {
         type: "number",
-        example: 1500,
+        example: 0,
+        description:
+          "Final registration amount. Zero for Free and Restricted registrations and Paid registrations completed using a valid coupon. For normal Paid registrations, this contains the conference payment amount.",
       },
       currency: {
         type: "string",
@@ -2197,6 +2209,13 @@ export const schemas = {
           couponCode: {
             type: "string",
             example: "A1B2C3D4",
+          },
+          couponExpiryDate: {
+            type: "string",
+            format: "date-time",
+            nullable: true,
+            example: "2026-12-31T00:00:00.000Z",
+            description: "Expiry date of the validated coupon.",
           },
           conferenceId: {
             type: "string",

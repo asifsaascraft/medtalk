@@ -142,11 +142,11 @@ export const validateConferenceCoupon = asyncHandler(async (req, res) => {
     });
   }
 
-  if (conference.conferenceType !== "Restricted") {
+  if (!["Restricted", "Paid"].includes(conference.conferenceType)) {
     return errorResponse(res, {
       statusCode: 400,
       message:
-        "Coupon registration is only available for Restricted conferences.",
+        "Coupon registration is only available for Paid or Restricted conferences.",
     });
   }
 
@@ -239,17 +239,119 @@ export const registerForConference = asyncHandler(async (req, res) => {
   //==================================================
 
   if (conference.conferenceType === "Paid") {
-    return errorResponse(res, {
-      statusCode: 400,
-      message:
-        "This is a Paid conference. Please create a Cashfree payment order.",
-      data: {
-        paymentRequired: true,
+    // If coupon code is not provided, continue with Cashfree payment.
+    if (!couponCode?.trim()) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message:
+          "This is a Paid conference. Please provide a coupon code or create a Cashfree payment order.",
+        data: {
+          paymentRequired: true,
+          conferenceId,
+          amount: conference.amount,
+          currency: "INR",
+          paymentEndpoint: "/api/payments/cashfree/create-order",
+        },
+      });
+    }
+
+    // Find valid assigned coupon.
+    const coupon = await Coupon.findOne({
+      conferenceId,
+      userId: req.user._id,
+      couponCode: couponCode.trim().toUpperCase(),
+      status: "Unused",
+    });
+
+    if (coupon && isCouponExpired(coupon.couponExpiryDate)) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "This coupon has expired.",
+      });
+    }
+
+    if (!coupon) {
+      return errorResponse(res, {
+        statusCode: 400,
+        message: "Invalid, expired, already used, or unassigned coupon.",
+      });
+    }
+
+    let registration;
+
+    try {
+      registration = await ConferenceRegistration.create({
         conferenceId,
-        amount: conference.amount,
+        userId: req.user._id,
+        registrationNumber: generateRegistrationNumber(),
+
+        conferenceType: "Paid",
+
+        registrationStatus: "Confirmed",
+        paymentStatus: "NotRequired",
+
+        couponId: coupon._id,
+        couponCode: coupon.couponCode,
+
+        amount: 0,
         currency: "INR",
-        paymentEndpoint: "/api/payments/cashfree/create-order",
+
+        confirmedAt: new Date(),
+      });
+    } catch (error) {
+      if (error.code === 11000) {
+        return errorResponse(res, {
+          statusCode: 409,
+          message: "You have already registered for this conference.",
+        });
+      }
+
+      throw error;
+    }
+
+    // Atomically mark the coupon as used.
+    const claimedCoupon = await Coupon.findOneAndUpdate(
+      {
+        _id: coupon._id,
+        conferenceId,
+        userId: req.user._id,
+        status: "Unused",
       },
+      {
+        $set: {
+          status: "Used",
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+
+    // If coupon was already claimed, remove the registration.
+    if (!claimedCoupon) {
+      await ConferenceRegistration.deleteOne({
+        _id: registration._id,
+      });
+
+      return errorResponse(res, {
+        statusCode: 409,
+        message:
+          "This coupon has already been used. Please use another coupon.",
+      });
+    }
+
+    const populatedRegistration = await populateRegistration(
+      ConferenceRegistration.findById(registration._id),
+    );
+
+    await clearRegistrationCache();
+
+    return successResponse(res, {
+      statusCode: 201,
+      message:
+        "Paid conference registration completed successfully using coupon.",
+      data: populatedRegistration,
     });
   }
 
@@ -381,8 +483,7 @@ export const registerForConference = asyncHandler(async (req, res) => {
 
       return errorResponse(res, {
         statusCode: 409,
-        message:
-          "This coupon has already been used. Please use another coupon.",
+        message: "This coupon has already been used.",
       });
     }
 

@@ -24,9 +24,7 @@ import conferenceRegistrationRoutes from "./routes/conferenceRegistrationRoutes.
 import paymentRoutes from "./routes/paymentRoutes.js";
 import questionRoutes from "./routes/questionRoutes.js";
 
-import {
-  cashfreeWebhook,
-} from "./controllers/cashfreePaymentController.js";
+import { cashfreeWebhook } from "./controllers/cashfreePaymentController.js";
 
 import errorHandler from "./middlewares/errorHandler.js";
 
@@ -75,12 +73,22 @@ const corsOptions = {
   credentials: true,
 };
 
+//==================================================
 // Global Rate Limiter
+//==================================================
+
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 200,
+
+  // General API limit.
+  max: 300,
+
   standardHeaders: true,
   legacyHeaders: false,
+
+  // Authentication APIs have their own rate limiters.
+  skip: (req) => req.path.startsWith("/api/auth/"),
+
   message: {
     success: false,
     message: "Too many requests. Please try again later.",
