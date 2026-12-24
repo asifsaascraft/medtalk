@@ -117,6 +117,32 @@ const isCouponExpired = (expiryDate) => {
   return Date.now() > expiry.getTime();
 };
 
+//==================================================
+// AUTOMATICALLY UPDATE EXPIRED COUPONS
+//==================================================
+
+const expireUnusedCoupons = async (conferenceId) => {
+  const today = new Date();
+
+  // Expire coupons only after their expiry date has fully passed.
+  today.setUTCHours(0, 0, 0, 0);
+
+  return Coupon.updateMany(
+    {
+      conferenceId,
+      status: "Unused",
+      couponExpiryDate: {
+        $lt: today,
+      },
+    },
+    {
+      $set: {
+        status: "Expired",
+      },
+    },
+  );
+};
+
 
 //==================================================
 // SEND COUPON EMAIL HELPER
@@ -510,6 +536,10 @@ export const importCoupons = asyncHandler(async (req, res) => {
 export const getCoupons = asyncHandler(async (req, res) => {
   const { conferenceId } = req.params;
 
+  // Automatically update expired unused coupons.
+  await expireUnusedCoupons(conferenceId);
+
+  // Fetch all coupons after updating their statuses.
   const coupons = await Coupon.find({
     conferenceId,
   })
@@ -520,7 +550,6 @@ export const getCoupons = asyncHandler(async (req, res) => {
 
   return successResponse(res, {
     message: "Coupons fetched successfully.",
-
     data: coupons,
   });
 });
