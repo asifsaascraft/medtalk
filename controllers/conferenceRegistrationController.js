@@ -771,7 +771,7 @@ export const getConferenceRegisteredUsers = asyncHandler(async (req, res) => {
   const [registrations, total] = await Promise.all([
     ConferenceRegistration.find(query)
       .select(
-        "userId registrationNumber conferenceType registrationStatus paymentStatus paymentGateway paymentMethod amount currency paidAt createdAt",
+        "userId registrationNumber conferenceType registrationStatus paymentStatus paymentGateway paymentMethod cashfreeOrderId cashfreePaymentId amount currency paidAt createdAt",
       )
       .populate("userId", "fullName email mobile")
       .sort({ createdAt: -1 })
@@ -798,6 +798,9 @@ export const getConferenceRegisteredUsers = asyncHandler(async (req, res) => {
 
       paymentGateway: registration.paymentGateway,
       paymentMethod: registration.paymentMethod,
+
+      cashfreeOrderId: registration.cashfreeOrderId ?? null,
+      cashfreePaymentId: registration.cashfreePaymentId ?? null,
 
       amount: registration.amount,
       currency: registration.currency,
@@ -894,7 +897,7 @@ export const getAllConferenceRegisteredUsers = asyncHandler(
     // Fetch All Registered Users Without Pagination
     const registrations = await ConferenceRegistration.find(query)
       .select(
-        "userId registrationNumber conferenceType registrationStatus paymentStatus paymentGateway paymentMethod amount currency paidAt createdAt",
+        "userId registrationNumber conferenceType registrationStatus paymentStatus paymentGateway paymentMethod cashfreeOrderId cashfreePaymentId amount currency paidAt createdAt",
       )
       .populate("userId", "fullName email mobile")
       .sort({ createdAt: -1 });
@@ -916,6 +919,9 @@ export const getAllConferenceRegisteredUsers = asyncHandler(
 
         paymentGateway: registration.paymentGateway,
         paymentMethod: registration.paymentMethod,
+
+        cashfreeOrderId: registration.cashfreeOrderId ?? null,
+        cashfreePaymentId: registration.cashfreePaymentId ?? null,
 
         amount: registration.amount,
         currency: registration.currency,

@@ -1461,6 +1461,22 @@ export const schemas = {
           "Payment group returned by Cashfree, such as upi, card, wallet or netbanking. Null when payment was not required or no successful payment has been recorded.",
       },
 
+      cashfreeOrderId: {
+        type: "string",
+        nullable: true,
+        example: "MT_1765000000000_a1b2c3d4",
+        description:
+          "Cashfree payment order ID. Null when Cashfree payment was not used.",
+      },
+
+      cashfreePaymentId: {
+        type: "string",
+        nullable: true,
+        example: "123456789012",
+        description:
+          "Cashfree payment transaction ID. Null when successful Cashfree payment has not been recorded.",
+      },
+
       amount: {
         type: "number",
         example: 1500,
